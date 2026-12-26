@@ -1,0 +1,190 @@
+{
+  "version": 1,
+  "project": "FurEver 5-Day Foster",
+  "trained_on": "synthetic_petfinder_schema",
+  "n_samples": 6000,
+  "schema": "PetFinder.my Adoption Prediction train.csv",
+  "urgency_model": {
+    "type": "logistic_regression",
+    "features": [
+      "age_months",
+      "is_dog",
+      "is_mixed",
+      "vaccinated_yes",
+      "dewormed_yes",
+      "sterilized_yes",
+      "health_issue",
+      "serious_injury",
+      "fee",
+      "photo_amt",
+      "video_amt",
+      "quantity",
+      "senior",
+      "young",
+      "desc_len",
+      "maturity_large",
+      "fur_long"
+    ],
+    "mean": [
+      37.8355,
+      0.5381666666666667,
+      0.6195,
+      0.5848333333333333,
+      0.5936666666666667,
+      0.41683333333333333,
+      0.1385,
+      0.030166666666666668,
+      37.16766666666667,
+      3.222166666666667,
+      0.251,
+      1.4723333333333333,
+      0.18966666666666668,
+      0.06783333333333333,
+      198.08766666666668,
+      0.24783333333333332,
+      0.17
+    ],
+    "scale": [
+      47.582158138143896,
+      0.49854117739215437,
+      0.4855097836295372,
+      0.49275075398781026,
+      0.49114820121380426,
+      0.4930347914250632,
+      0.345424014799203,
+      0.17104572163281048,
+      69.47110109886621,
+      1.8121282070783207,
+      0.5036523271728889,
+      0.8148013391141562,
+      0.39203727147073936,
+      0.25145968309496897,
+      88.85756194357099,
+      0.43175452773795225,
+      0.375632799419859
+    ],
+    "coef": [
+      0.43471497370836726,
+      0.027914368073945584,
+      0.23235492304236585,
+      -0.1374783469098829,
+      0.04442770606122756,
+      -0.06511910339058699,
+      0.14155234124575566,
+      0.08421313772556827,
+      0.27319912671439156,
+      -0.15048063902911482,
+      -0.08569265234992333,
+      0.07684463432186708,
+      0.21494879124697958,
+      -0.049451851297804494,
+      -0.05480098966336512,
+      0.03001035642620582,
+      -0.019945743284199485
+    ],
+    "intercept": 0.0019295646173872873,
+    "positive_label": "AdoptionSpeed>=3 (slow or no adoption in 100 days)"
+  },
+  "urgency_blend": {
+    "model_weight": 0.78,
+    "days_waiting_weight": 0.22,
+    "days_waiting_cap": 90
+  },
+  "compatibility": {
+    "trait_keys": [
+      "energy",
+      "affection",
+      "calm",
+      "independence",
+      "play",
+      "shyness"
+    ],
+    "urgency_blend": 0.27,
+    "species_mismatch_penalty": 0.35
+  },
+  "metrics": {
+    "baseline_logistic_auc": 0.6929364907839081,
+    "tuned_logistic_auc": 0.6929520965310894,
+    "gradient_boosting_auc": 0.6817056857126016,
+    "tuned_logistic_f1": 0.5886762675083843,
+    "gradient_boosting_f1": 0.5361366622864652,
+    "compatibility_hit_at_3": 0.8875,
+    "compatibility_ndcg_at_5": 0.901550465457979
+  },
+  "coefficients_ranked": [
+    {
+      "feature": "age_months",
+      "weight": 0.43471497370836726
+    },
+    {
+      "feature": "fee",
+      "weight": 0.27319912671439156
+    },
+    {
+      "feature": "is_mixed",
+      "weight": 0.23235492304236585
+    },
+    {
+      "feature": "senior",
+      "weight": 0.21494879124697958
+    },
+    {
+      "feature": "photo_amt",
+      "weight": -0.15048063902911482
+    },
+    {
+      "feature": "health_issue",
+      "weight": 0.14155234124575566
+    },
+    {
+      "feature": "vaccinated_yes",
+      "weight": -0.1374783469098829
+    },
+    {
+      "feature": "video_amt",
+      "weight": -0.08569265234992333
+    },
+    {
+      "feature": "serious_injury",
+      "weight": 0.08421313772556827
+    },
+    {
+      "feature": "quantity",
+      "weight": 0.07684463432186708
+    },
+    {
+      "feature": "sterilized_yes",
+      "weight": -0.06511910339058699
+    },
+    {
+      "feature": "desc_len",
+      "weight": -0.05480098966336512
+    },
+    {
+      "feature": "young",
+      "weight": -0.049451851297804494
+    },
+    {
+      "feature": "dewormed_yes",
+      "weight": 0.04442770606122756
+    },
+    {
+      "feature": "maturity_large",
+      "weight": 0.03001035642620582
+    },
+    {
+      "feature": "is_dog",
+      "weight": 0.027914368073945584
+    },
+    {
+      "feature": "fur_long",
+      "weight": -0.019945743284199485
+    }
+  ],
+  "notes": [
+    "Urgency is P(AdoptionSpeed >= 3): pets that historically wait more than 30 days.",
+    "No LLM tokens and no GPU are required at inference time.",
+    "When official train.csv is supplied, re-run this script to refresh weights.",
+    "Credit PetFinder.my for the starter Adoption Prediction schema."
+  ]
+}

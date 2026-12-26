@@ -1,0 +1,14 @@
+node_modules
+dist
+dist-electron
+release
+.DS_Store
+*.log
+.env
+.env.*
+__pycache__
+*.pyc
+.venv
+ml/data/*.csv
+ml/data/*.json
+!ml/data/.gitkeep

@@ -1,0 +1,54 @@
+{
+  "name": "furever-5-day-foster",
+  "version": "1.0.0",
+  "private": true,
+  "description": "FurEver 5-Day Foster — zero-token virtual foster pet and fundraising sandbox for PetFinder.my",
+  "license": "MIT",
+  "type": "module",
+  "main": "electron/main.cjs",
+  "scripts": {
+    "dev": "vite",
+    "build": "tsc --noEmit && vite build",
+    "preview": "vite preview",
+    "desktop": "node electron/dev.cjs",
+    "desktop:preview": "npm run build && electron .",
+    "desktop:build": "npm run build && electron-builder --win --x64",
+    "ml": "python3 ml/train_models.py"
+  },
+  "build": {
+    "appId": "my.petfinder.furever.foster",
+    "productName": "FurEver 5-Day Foster",
+    "directories": {
+      "output": "release"
+    },
+    "files": [
+      "dist/**/*",
+      "electron/**/*",
+      "package.json"
+    ],
+    "win": {
+      "target": [
+        "nsis",
+        "portable"
+      ],
+      "icon": "public/favicon.png"
+    },
+    "nsis": {
+      "oneClick": false,
+      "allowToChangeInstallationDirectory": true
+    }
+  },
+  "dependencies": {
+    "react": "^19.3.1",
+    "react-dom": "^19.3.1"
+  },
+  "devDependencies": {
+    "@types/react": "^19.3.4",
+    "@types/react-dom": "^19.3.0",
+    "@vitejs/plugin-react": "^6.4.0",
+    "electron": "^45.8.2",
+    "electron-builder": "^26.18.0",
+    "typescript": "^7.1.2",
+    "vite": "^8.4.6"
+  }
+}

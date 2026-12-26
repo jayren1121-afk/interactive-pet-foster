@@ -1,0 +1,322 @@
+{
+  "canvas": [
+    256,
+    256
+  ],
+  "alignment": "bottom-center, feet on bottom edge",
+  "poses": [
+    "sit",
+    "walk",
+    "happy",
+    "sleep"
+  ],
+  "scale": 0.5511,
+  "breeds": [
+    {
+      "id": "dog_01_mixed_breed",
+      "species": "dog",
+      "name_en": "Mixed Breed",
+      "name_zh": "米克斯",
+      "default_coat": "棕白雙色短毛，白色胸口與腳掌",
+      "sheet_split": {
+        "x": 439,
+        "y": 466
+      },
+      "sprites": {
+        "sit": "dog_01_mixed_breed/sit.png",
+        "walk": "dog_01_mixed_breed/walk.png",
+        "happy": "dog_01_mixed_breed/happy.png",
+        "sleep": "dog_01_mixed_breed/sleep.png"
+      }
+    },
+    {
+      "id": "dog_02_poodle",
+      "species": "dog",
+      "name_en": "Poodle",
+      "name_zh": "貴賓犬",
+      "default_coat": "淺棕色捲毛",
+      "sheet_split": {
+        "x": 449,
+        "y": 464
+      },
+      "sprites": {
+        "sit": "dog_02_poodle/sit.png",
+        "walk": "dog_02_poodle/walk.png",
+        "happy": "dog_02_poodle/happy.png",
+        "sleep": "dog_02_poodle/sleep.png"
+      }
+    },
+    {
+      "id": "dog_03_shih_tzu",
+      "species": "dog",
+      "name_en": "Shih Tzu",
+      "name_zh": "西施犬",
+      "default_coat": "白色長毛配棕色耳朵與斑塊",
+      "sheet_split": {
+        "x": 455,
+        "y": 464
+      },
+      "sprites": {
+        "sit": "dog_03_shih_tzu/sit.png",
+        "walk": "dog_03_shih_tzu/walk.png",
+        "happy": "dog_03_shih_tzu/happy.png",
+        "sleep": "dog_03_shih_tzu/sleep.png"
+      }
+    },
+    {
+      "id": "dog_04_labrador",
+      "species": "dog",
+      "name_en": "Labrador Retriever",
+      "name_zh": "拉布拉多",
+      "default_coat": "奶油黃色短毛",
+      "sheet_split": {
+        "x": 439,
+        "y": 466
+      },
+      "sprites": {
+        "sit": "dog_04_labrador/sit.png",
+        "walk": "dog_04_labrador/walk.png",
+        "happy": "dog_04_labrador/happy.png",
+        "sleep": "dog_04_labrador/sleep.png"
+      }
+    },
+    {
+      "id": "dog_05_golden_retriever",
+      "species": "dog",
+      "name_en": "Golden Retriever",
+      "name_zh": "黃金獵犬",
+      "default_coat": "金黃色長毛",
+      "sheet_split": {
+        "x": 450,
+        "y": 470
+      },
+      "sprites": {
+        "sit": "dog_05_golden_retriever/sit.png",
+        "walk": "dog_05_golden_retriever/walk.png",
+        "happy": "dog_05_golden_retriever/happy.png",
+        "sleep": "dog_05_golden_retriever/sleep.png"
+      }
+    },
+    {
+      "id": "dog_06_beagle",
+      "species": "dog",
+      "name_en": "Beagle",
+      "name_zh": "米格魯",
+      "default_coat": "黑、棕、白三色",
+      "sheet_split": {
+        "x": 446,
+        "y": 463
+      },
+      "sprites": {
+        "sit": "dog_06_beagle/sit.png",
+        "walk": "dog_06_beagle/walk.png",
+        "happy": "dog_06_beagle/happy.png",
+        "sleep": "dog_06_beagle/sleep.png"
+      }
+    },
+    {
+      "id": "dog_07_chihuahua",
+      "species": "dog",
+      "name_en": "Chihuahua",
+      "name_zh": "吉娃娃",
+      "default_coat": "奶油色配白色，大耳朵",
+      "sheet_split": {
+        "x": 444,
+        "y": 473
+      },
+      "sprites": {
+        "sit": "dog_07_chihuahua/sit.png",
+        "walk": "dog_07_chihuahua/walk.png",
+        "happy": "dog_07_chihuahua/happy.png",
+        "sleep": "dog_07_chihuahua/sleep.png"
+      }
+    },
+    {
+      "id": "dog_08_pomeranian",
+      "species": "dog",
+      "name_en": "Pomeranian",
+      "name_zh": "博美犬",
+      "default_coat": "橘色蓬鬆長毛",
+      "sheet_split": {
+        "x": 483,
+        "y": 473
+      },
+      "sprites": {
+        "sit": "dog_08_pomeranian/sit.png",
+        "walk": "dog_08_pomeranian/walk.png",
+        "happy": "dog_08_pomeranian/happy.png",
+        "sleep": "dog_08_pomeranian/sleep.png"
+      }
+    },
+    {
+      "id": "dog_09_german_shepherd",
+      "species": "dog",
+      "name_en": "German Shepherd",
+      "name_zh": "德國牧羊犬",
+      "default_coat": "黑背棕身",
+      "sheet_split": {
+        "x": 430,
+        "y": 478
+      },
+      "sprites": {
+        "sit": "dog_09_german_shepherd/sit.png",
+        "walk": "dog_09_german_shepherd/walk.png",
+        "happy": "dog_09_german_shepherd/happy.png",
+        "sleep": "dog_09_german_shepherd/sleep.png"
+      }
+    },
+    {
+      "id": "dog_10_husky",
+      "species": "dog",
+      "name_en": "Siberian Husky",
+      "name_zh": "哈士奇",
+      "default_coat": "灰白雙色，白色臉部與胸口",
+      "sheet_split": {
+        "x": 464,
+        "y": 469
+      },
+      "sprites": {
+        "sit": "dog_10_husky/sit.png",
+        "walk": "dog_10_husky/walk.png",
+        "happy": "dog_10_husky/happy.png",
+        "sleep": "dog_10_husky/sleep.png"
+      }
+    },
+    {
+      "id": "cat_01_domestic_short_hair",
+      "species": "cat",
+      "name_en": "Domestic Short Hair (Calico)",
+      "name_zh": "米克斯短毛貓（三花）",
+      "default_coat": "橘、黑、白三花短毛",
+      "sheet_split": {
+        "x": 438,
+        "y": 462
+      },
+      "sprites": {
+        "sit": "cat_01_domestic_short_hair/sit.png",
+        "walk": "cat_01_domestic_short_hair/walk.png",
+        "happy": "cat_01_domestic_short_hair/happy.png",
+        "sleep": "cat_01_domestic_short_hair/sleep.png"
+      }
+    },
+    {
+      "id": "cat_02_domestic_long_hair",
+      "species": "cat",
+      "name_en": "Domestic Medium / Long Hair",
+      "name_zh": "米克斯中長毛貓",
+      "default_coat": "橘色虎斑中長毛",
+      "sheet_split": {
+        "x": 446,
+        "y": 477
+      },
+      "sprites": {
+        "sit": "cat_02_domestic_long_hair/sit.png",
+        "walk": "cat_02_domestic_long_hair/walk.png",
+        "happy": "cat_02_domestic_long_hair/happy.png",
+        "sleep": "cat_02_domestic_long_hair/sleep.png"
+      }
+    },
+    {
+      "id": "cat_03_siamese",
+      "species": "cat",
+      "name_en": "Siamese",
+      "name_zh": "暹羅貓",
+      "default_coat": "奶油色身體配深棕色重點色",
+      "sheet_split": {
+        "x": 439,
+        "y": 466
+      },
+      "sprites": {
+        "sit": "cat_03_siamese/sit.png",
+        "walk": "cat_03_siamese/walk.png",
+        "happy": "cat_03_siamese/happy.png",
+        "sleep": "cat_03_siamese/sleep.png"
+      }
+    },
+    {
+      "id": "cat_04_persian",
+      "species": "cat",
+      "name_en": "Persian",
+      "name_zh": "波斯貓",
+      "default_coat": "全白長毛",
+      "sheet_split": {
+        "x": 485,
+        "y": 464
+      },
+      "sprites": {
+        "sit": "cat_04_persian/sit.png",
+        "walk": "cat_04_persian/walk.png",
+        "happy": "cat_04_persian/happy.png",
+        "sleep": "cat_04_persian/sleep.png"
+      }
+    },
+    {
+      "id": "cat_05_british_shorthair",
+      "species": "cat",
+      "name_en": "British Shorthair",
+      "name_zh": "英國短毛貓",
+      "default_coat": "藍灰色短毛",
+      "sheet_split": {
+        "x": 444,
+        "y": 465
+      },
+      "sprites": {
+        "sit": "cat_05_british_shorthair/sit.png",
+        "walk": "cat_05_british_shorthair/walk.png",
+        "happy": "cat_05_british_shorthair/happy.png",
+        "sleep": "cat_05_british_shorthair/sleep.png"
+      }
+    },
+    {
+      "id": "cat_06_american_shorthair",
+      "species": "cat",
+      "name_en": "American Shorthair",
+      "name_zh": "美國短毛貓",
+      "default_coat": "銀灰色虎斑",
+      "sheet_split": {
+        "x": 440,
+        "y": 463
+      },
+      "sprites": {
+        "sit": "cat_06_american_shorthair/sit.png",
+        "walk": "cat_06_american_shorthair/walk.png",
+        "happy": "cat_06_american_shorthair/happy.png",
+        "sleep": "cat_06_american_shorthair/sleep.png"
+      }
+    },
+    {
+      "id": "cat_07_ragdoll",
+      "species": "cat",
+      "name_en": "Ragdoll",
+      "name_zh": "布偶貓",
+      "default_coat": "白色長毛配深棕色重點色",
+      "sheet_split": {
+        "x": 443,
+        "y": 469
+      },
+      "sprites": {
+        "sit": "cat_07_ragdoll/sit.png",
+        "walk": "cat_07_ragdoll/walk.png",
+        "happy": "cat_07_ragdoll/happy.png",
+        "sleep": "cat_07_ragdoll/sleep.png"
+      }
+    },
+    {
+      "id": "cat_08_scottish_fold",
+      "species": "cat",
+      "name_en": "Scottish Fold",
+      "name_zh": "蘇格蘭摺耳貓",
+      "default_coat": "奶油橘白雙色，摺耳",
+      "sheet_split": {
+        "x": 449,
+        "y": 469
+      },
+      "sprites": {
+        "sit": "cat_08_scottish_fold/sit.png",
+        "walk": "cat_08_scottish_fold/walk.png",
+        "happy": "cat_08_scottish_fold/happy.png",
+        "sleep": "cat_08_scottish_fold/sleep.png"
+      }
+    }
+  ]
+}

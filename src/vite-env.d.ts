@@ -1,0 +1,15 @@
+/// <reference types="vite/client" />
+
+interface FureverDesktop {
+  isDesktop: boolean;
+  movePetWindow: (x: number, y: number) => void;
+  getPetWindowBounds: () => Promise<{ x: number; y: number; width: number; height: number }>;
+  getScreenWorkArea: () => Promise<{ x: number; y: number; width: number; height: number }>;
+  openCompanion: () => void;
+  parkPet: () => void;
+  setIgnoreMouse: (ignore: boolean) => void;
+}
+
+interface Window {
+  fureverDesktop?: FureverDesktop;
+}

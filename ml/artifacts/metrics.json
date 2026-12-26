@@ -1,0 +1,205 @@
+{
+  "data_source": "synthetic_petfinder_schema",
+  "n_samples": 6000,
+  "urgency_positive_rate": 0.44916666666666666,
+  "adoption_speed_hist": {
+    "0": 383,
+    "1": 1157,
+    "2": 1765,
+    "3": 1505,
+    "4": 1190
+  },
+  "baseline_logistic": {
+    "roc_auc": 0.6929364907839081,
+    "accuracy": 0.6551666666666667,
+    "f1": 0.5451747636843263,
+    "brier": 0.21761937693096794,
+    "confusion_matrix": [
+      [
+        2691,
+        614
+      ],
+      [
+        1455,
+        1240
+      ]
+    ],
+    "positive_rate": 0.44916666666666666
+  },
+  "tuned_logistic": {
+    "roc_auc": 0.6929520965310894,
+    "accuracy": 0.6525,
+    "f1": 0.5886762675083843,
+    "brier": 0.21971008932403482,
+    "confusion_matrix": [
+      [
+        2423,
+        882
+      ],
+      [
+        1203,
+        1492
+      ]
+    ],
+    "positive_rate": 0.44916666666666666
+  },
+  "gradient_boosting": {
+    "roc_auc": 0.6817056857126016,
+    "accuracy": 0.647,
+    "f1": 0.5361366622864652,
+    "brier": 0.22112277591129204,
+    "confusion_matrix": [
+      [
+        2658,
+        647
+      ],
+      [
+        1471,
+        1224
+      ]
+    ],
+    "positive_rate": 0.44916666666666666
+  },
+  "error_analysis_logistic": {
+    "senior_age_ge_84": {
+      "n": 1138,
+      "roc_auc": 0.6377207637231503,
+      "accuracy": 0.7372583479789103,
+      "positive_rate": 0.7363796133567663,
+      "false_negative_rate": 0.0011933174224343676,
+      "false_positive_rate": 0.9933333333333333
+    },
+    "young_age_le_4": {
+      "n": 407,
+      "roc_auc": 0.5656749311294765,
+      "accuracy": 0.6560196560196561,
+      "positive_rate": 0.32432432432432434,
+      "false_negative_rate": 0.8333333333333334,
+      "false_positive_rate": 0.10909090909090909
+    },
+    "mixed_breed": {
+      "n": 3717,
+      "roc_auc": 0.6812156344695324,
+      "accuracy": 0.6349206349206349,
+      "positive_rate": 0.48748991121872476,
+      "false_negative_rate": 0.39679911699779247,
+      "false_positive_rate": 0.33490813648293966
+    },
+    "pure_breed": {
+      "n": 2283,
+      "roc_auc": 0.6909448309335059,
+      "accuracy": 0.6811213315812528,
+      "positive_rate": 0.3867717915024091,
+      "false_negative_rate": 0.5481313703284258,
+      "false_positive_rate": 0.1742857142857143
+    },
+    "health_issue": {
+      "n": 831,
+      "roc_auc": 0.6562674841477061,
+      "accuracy": 0.6101083032490975,
+      "positive_rate": 0.5391095066185319,
+      "false_negative_rate": 0.25223214285714285,
+      "false_positive_rate": 0.5509138381201044
+    },
+    "healthy": {
+      "n": 5169,
+      "roc_auc": 0.6919285795007839,
+      "accuracy": 0.6593151479976784,
+      "positive_rate": 0.4347069065583285,
+      "false_negative_rate": 0.48509123275478416,
+      "false_positive_rate": 0.229637234770705
+    },
+    "dogs": {
+      "n": 3229,
+      "roc_auc": 0.7034067864827629,
+      "accuracy": 0.6590275627129142,
+      "positive_rate": 0.45339114276865905,
+      "false_negative_rate": 0.4323770491803279,
+      "false_positive_rate": 0.2651558073654391
+    },
+    "cats": {
+      "n": 2771,
+      "roc_auc": 0.6809087744099931,
+      "accuracy": 0.6448935402381811,
+      "positive_rate": 0.444243955250812,
+      "false_negative_rate": 0.46303818034118605,
+      "false_positive_rate": 0.2688311688311688
+    }
+  },
+  "error_analysis_boosting": {
+    "senior_age_ge_84": {
+      "n": 1138,
+      "roc_auc": 0.6259049323786794,
+      "accuracy": 0.7284710017574693,
+      "positive_rate": 0.7363796133567663,
+      "false_negative_rate": 0.03341288782816229,
+      "false_positive_rate": 0.9366666666666666
+    },
+    "young_age_le_4": {
+      "n": 407,
+      "roc_auc": 0.5366942148760331,
+      "accuracy": 0.6511056511056511,
+      "positive_rate": 0.32432432432432434,
+      "false_negative_rate": 0.9015151515151515,
+      "false_positive_rate": 0.08363636363636363
+    },
+    "mixed_breed": {
+      "n": 3717,
+      "roc_auc": 0.6692504910396135,
+      "accuracy": 0.6287328490718321,
+      "positive_rate": 0.48748991121872476,
+      "false_negative_rate": 0.5154525386313465,
+      "false_positive_rate": 0.23412073490813648
+    },
+    "pure_breed": {
+      "n": 2283,
+      "roc_auc": 0.677206358194467,
+      "accuracy": 0.6767411300919842,
+      "positive_rate": 0.3867717915024091,
+      "false_negative_rate": 0.608154020385051,
+      "false_positive_rate": 0.14357142857142857
+    },
+    "health_issue": {
+      "n": 831,
+      "roc_auc": 0.6376701790376724,
+      "accuracy": 0.5896510228640193,
+      "positive_rate": 0.5391095066185319,
+      "false_negative_rate": 0.39732142857142855,
+      "false_positive_rate": 0.4255874673629243
+    },
+    "healthy": {
+      "n": 5169,
+      "roc_auc": 0.6803922455585316,
+      "accuracy": 0.6562197717159992,
+      "positive_rate": 0.4347069065583285,
+      "false_negative_rate": 0.57543391188251,
+      "false_positive_rate": 0.16563997262149213
+    },
+    "dogs": {
+      "n": 3229,
+      "roc_auc": 0.6934702936577966,
+      "accuracy": 0.6543821616599567,
+      "positive_rate": 0.45339114276865905,
+      "false_negative_rate": 0.5403005464480874,
+      "false_positive_rate": 0.18413597733711048
+    },
+    "cats": {
+      "n": 2771,
+      "roc_auc": 0.6677487419160856,
+      "accuracy": 0.6383976903644893,
+      "positive_rate": 0.444243955250812,
+      "false_negative_rate": 0.5523964256701869,
+      "false_positive_rate": 0.20909090909090908
+    }
+  },
+  "compatibility_ranker": {
+    "n_users": 400,
+    "roster_size": 18,
+    "hit_at_3": 0.8875,
+    "random_hit_at_3": 0.4425,
+    "ndcg_at_5": 0.901550465457979,
+    "method": "cosine_similarity_trait_vectors"
+  },
+  "deployed_model": "tuned_logistic",
+  "deploy_reason": "Logistic regression is exported for the browser: coefficients are inspectable, the JSON payload is a few KB, and ROC-AUC is close to gradient boosting without a tree runtime."
+}
