@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from "react";
-import { t } from "../i18n";
+import { t, extensionBadge } from "../i18n";
 import { BREEDS } from "../data/breeds";
 import {
   applyInteraction,
@@ -10,12 +10,12 @@ import {
   type BehaviorMind,
 } from "../pet/behavior";
 import { spriteUrl } from "../pet/sprites";
-import type { FosterSession, Lang, ShelterPet } from "../types";
+import { atMilestone, extendStay } from "../storage";
+import type { FosterSession, ShelterPet } from "../types";
 import FarewellModal from "./FarewellModal";
 import PixelPet from "./PixelPet";
 
 interface Props {
-  lang: Lang;
   pet: ShelterPet | null;
   session: FosterSession | null;
   album: string[];
@@ -26,12 +26,13 @@ interface Props {
 }
 
 export default function FosterTab({
-  lang, pet, session, album, onGoQuiz, onSession, onGraduate, onStartOver,
+  pet, session, album, onGoQuiz, onSession, onGraduate, onStartOver,
 }: Props) {
   const [mind, setMind] = useState<BehaviorMind>(initialMind);
   const [cursorX, setCursorX] = useState<number | null>(null);
   const [fast, setFast] = useState(false);
-  const [showFarewell, setShowFarewell] = useState(false);
+  const [showMilestone, setShowMilestone] = useState(false);
+  const [showGraduate, setShowGraduate] = useState(false);
   const sessionRef = useRef(session);
   const petRef = useRef(pet);
   const fastRef = useRef(fast);
@@ -41,7 +42,8 @@ export default function FosterTab({
 
   useEffect(() => {
     setMind(initialMind());
-    setShowFarewell(Boolean(session && session.day >= 5 && !session.farewellSeen));
+    setShowMilestone(Boolean(session && atMilestone(session)));
+    setShowGraduate(Boolean(session?.graduated));
   }, [pet?.id]);
 
   useEffect(() => {
@@ -49,46 +51,48 @@ export default function FosterTab({
     const id = window.setInterval(() => {
       const currentPet = petRef.current;
       const currentSession = sessionRef.current;
-      if (!currentPet || !currentSession) return;
-      setMind((m) => tickMind(m, currentPet, currentSession, lang, cursorX));
-      if (!fastRef.current) {
+      if (!currentPet || !currentSession || currentSession.graduated) return;
+      setMind((m) => tickMind(m, currentPet, currentSession, cursorX));
+      if (!fastRef.current && !atMilestone(currentSession)) {
         onSession({
           ...currentSession,
           hunger: Math.min(100, currentSession.hunger + 1),
-          energy: Math.max(8, currentSession.energy - (currentSession.day >= 5 ? 0 : 0.4)),
+          energy: Math.max(8, currentSession.energy - 0.4),
         });
       }
     }, 2800);
     return () => window.clearInterval(id);
-  }, [pet?.id, lang, cursorX, onSession]);
+  }, [pet?.id, cursorX, onSession]);
 
   useEffect(() => {
     if (!fast) return;
     const tmr = window.setInterval(() => {
       const current = sessionRef.current;
-      if (!current) return;
-      if (current.day >= 5) {
+      if (!current || current.graduated) return;
+      if (current.day >= current.maxDays) {
         setFast(false);
-        setShowFarewell(true);
-        onGraduate(petRef.current?.breedId ?? "");
-        onSession({ ...current, farewellSeen: true, graduated: true, trust: Math.min(100, current.trust + 8) });
+        setShowMilestone(true);
+        if (current.day >= 5) onGraduate(petRef.current?.breedId ?? "");
+        onSession({ ...current, milestoneSeen: true, trust: Math.min(100, current.trust + 8) });
         return;
       }
+      const nextDay = current.day + 1;
       onSession({
         ...current,
-        day: current.day + 1,
+        day: nextDay,
         trust: Math.min(100, current.trust + 14),
-        memories: [...current.memories, dayCaption(current.day + 1, lang)],
+        memories: [...current.memories, dayCaption(nextDay, current.maxDays)],
       });
     }, 2800);
     return () => window.clearInterval(tmr);
-  }, [fast, lang, onSession, onGraduate]);
+  }, [fast, onSession, onGraduate]);
 
   useEffect(() => {
-    if (session && session.day >= 5 && !session.farewellSeen && !fast) {
-      setShowFarewell(true);
+    if (session && atMilestone(session) && !fast) {
+      setShowMilestone(true);
+      if (session.day >= 5) onGraduate(pet?.breedId ?? "");
     }
-  }, [session, fast]);
+  }, [session, fast, onGraduate, pet?.breedId]);
 
   const weights = useMemo(() => {
     if (!pet || !session) return null;
@@ -98,20 +102,22 @@ export default function FosterTab({
   if (!pet || !session) {
     return (
       <section className="card">
-        <h2>{t(lang, "fosterTitle")}</h2>
-        <p>{t(lang, "noFoster")}</p>
-        <button className="primary" onClick={onGoQuiz}>{t(lang, "goQuiz")}</button>
+        <h2>{t("fosterTitle")}</h2>
+        <p>{t("noFoster")}</p>
+        <button className="primary" onClick={onGoQuiz}>{t("goQuiz")}</button>
       </section>
     );
   }
 
-  const name = lang === "zh" ? pet.nameZh : pet.name;
+  const name = pet.name;
+  const badge = extensionBadge(session.cansGifted);
+  const tummy = Math.max(0, 100 - session.hunger);
 
   function interact(kind: "pet" | "feed" | "play") {
     const result = applyInteraction(mind, kind);
     setMind(result.mind);
-    if (!result.accepted || !session) return;
-    const next: FosterSession = {
+    if (!result.accepted || !session || session.graduated) return;
+    onSession({
       ...session,
       pets: session.pets + (kind === "pet" ? 1 : 0),
       feeds: session.feeds + (kind === "feed" ? 1 : 0),
@@ -120,21 +126,43 @@ export default function FosterTab({
       hunger: kind === "feed" ? Math.max(0, session.hunger - 22) : session.hunger,
       energy: kind === "play" ? Math.max(8, session.energy - 10) : Math.min(100, session.energy + 4),
       habits: [...session.habits, { hour: new Date().getHours(), kind, at: Date.now() }].slice(-40),
-      memories: [...session.memories, `${kind} · ${name}`].slice(-12),
-    };
+      memories: [...session.memories, `${kind} · ${name}`].slice(-16),
+    });
+  }
+
+  function handleExtend() {
+    if (!session || !pet) return;
+    const next = extendStay(session, pet.name);
     onSession(next);
+    setShowMilestone(false);
+    setMind((m) => ({ ...m, state: "happy", bubble: "Thank you for the can. Five more days together!" }));
+    if (next.day >= 5) onGraduate(pet.breedId);
+  }
+
+  function handleGraduate() {
+    if (!session || !pet) return;
+    onSession({ ...session, graduated: true, milestoneSeen: true });
+    onGraduate(pet.breedId);
+    setShowMilestone(false);
+    setShowGraduate(true);
   }
 
   return (
     <section className="card">
       <div className="split">
         <div>
-          <h2>{t(lang, "fosterTitle")} · {name}</h2>
-          <p className="lead">{dayCaption(session.day, lang)}</p>
+          <h2>{t("fosterTitle")} · {name}</h2>
+          <p className="lead">{session.graduated ? t("stayEnded") : dayCaption(session.day, session.maxDays)}</p>
+          <div className="stay-row">
+            <strong data-testid="day-progress">{t("dayProgress", { day: session.day, max: session.maxDays })}</strong>
+            {badge && <span className="badge ok" data-testid="extend-badge">{badge}</span>}
+          </div>
           <div className="day-pips">
-            {[1, 2, 3, 4, 5].map((d) => (
-              <span key={d} className={`pip ${session.day >= d ? "on" : ""}`} />
-            ))}
+            {Array.from({ length: 5 }, (_, i) => {
+              const windowStart = session.maxDays - 4;
+              const dayNum = windowStart + i;
+              return <span key={dayNum} className={`pip ${session.day >= dayNum ? "on" : ""}`} />;
+            })}
           </div>
           <div
             className="stage"
@@ -155,29 +183,34 @@ export default function FosterTab({
               onDrag={(x) => setMind((m) => ({ ...m, x, parked: false }))}
             />
           </div>
-          <p className="meta">{t(lang, "dragHint")}</p>
+          <p className="meta">{t("dragHint")}</p>
           <div className="meters">
-            <Meter label={t(lang, "trust")} value={session.trust} kind="trust" />
-            <Meter label={t(lang, "hunger")} value={session.hunger} kind="hunger" />
-            <Meter label={t(lang, "energy")} value={session.energy} kind="energy" />
+            <Meter label={t("trust")} value={session.trust} kind="trust" />
+            <Meter label={t("hunger")} value={tummy} kind="hunger" />
+            <Meter label={t("energy")} value={session.energy} kind="energy" />
           </div>
           <div className="controls">
-            <button className="primary" data-testid="btn-pet" onClick={() => interact("pet")}>{t(lang, "petPat")}</button>
-            <button className="ghost" onClick={() => interact("feed")}>{t(lang, "feed")}</button>
-            <button className="ghost" onClick={() => interact("play")}>{t(lang, "play")}</button>
-            <button className="ghost" onClick={() => setMind((m) => ({ ...m, parked: true, x: 88, state: "sit" }))}>{t(lang, "park")}</button>
-            <button className="ghost" data-testid="btn-fast-forward" onClick={() => setFast(true)} disabled={fast || session.day >= 5}>
-              {fast ? t(lang, "fastForwarding") : t(lang, "fastForward")}
+            <button className="primary" data-testid="btn-pet" onClick={() => interact("pet")} disabled={session.graduated}>{t("petPat")}</button>
+            <button className="ghost" onClick={() => interact("feed")} disabled={session.graduated}>{t("feed")}</button>
+            <button className="ghost" onClick={() => interact("play")} disabled={session.graduated}>{t("play")}</button>
+            <button className="ghost" onClick={() => setMind((m) => ({ ...m, parked: true, x: 88, state: "sit" }))}>{t("park")}</button>
+            <button
+              className="ghost"
+              data-testid="btn-fast-forward"
+              onClick={() => setFast(true)}
+              disabled={fast || session.graduated || atMilestone(session)}
+            >
+              {fast ? t("fastForwarding", { max: session.maxDays }) : t("fastForward", { max: session.maxDays })}
             </button>
-            <button className="ghost" onClick={onStartOver}>{t(lang, "startOver")}</button>
+            <button className="ghost" onClick={onStartOver}>{t("startOver")}</button>
           </div>
         </div>
         <aside>
-          <h3>{t(lang, "behavior")}</h3>
-          <p className="meta">{mind.state} · {lang === "zh" ? pet.breedZh : pet.breedEn}</p>
+          <h3>{t("behavior")}</h3>
+          <p className="meta">{mind.state} · {pet.breedEn}</p>
           {weights && (
             <table className="weights">
-              <thead><tr><th>{t(lang, "markov")}</th><th></th></tr></thead>
+              <thead><tr><th>{t("markov")}</th><th></th></tr></thead>
               <tbody>
                 {Object.entries(weights).map(([k, v]) => (
                   <tr key={k}><td>{k}</td><td>{v.toFixed(2)}</td></tr>
@@ -185,36 +218,40 @@ export default function FosterTab({
               </tbody>
             </table>
           )}
-          <h3 style={{ marginTop: 18 }}>{t(lang, "album")}</h3>
-          <p className="meta">{t(lang, "albumLead")}</p>
+          <h3 style={{ marginTop: 18 }}>{t("album")}</h3>
+          <p className="meta">{t("albumLead")}</p>
           <div className="album-grid">
             {BREEDS.map((b) => {
               const got = album.includes(b.id);
               return (
                 <div key={b.id} className={`stamp ${got ? "got" : ""}`}>
                   <img className="pixel" src={spriteUrl(b.id, got ? "happy" : "sit")} alt="" />
-                  <small>{lang === "zh" ? b.nameZh : b.nameEn}</small>
+                  <small>{b.nameEn}</small>
                 </div>
               );
             })}
           </div>
-          {album.length === 0 && <p className="meta">{t(lang, "emptyAlbum")}</p>}
+          {album.length === 0 && <p className="meta">{t("emptyAlbum")}</p>}
         </aside>
       </div>
-      {showFarewell && (
+      {showMilestone && !session.graduated && (
         <FarewellModal
-          lang={lang}
           pet={pet}
           session={session}
-          onClose={() => {
-            setShowFarewell(false);
-            onSession({ ...session, farewellSeen: true, graduated: true });
-            onGraduate(pet.breedId);
-          }}
-          onDonate={() => {
-            onSession({ ...session, donated: true, farewellSeen: true, graduated: true });
-            onGraduate(pet.breedId);
-          }}
+          mode="milestone"
+          onExtend={handleExtend}
+          onGraduate={handleGraduate}
+          onCloseGraduate={onStartOver}
+        />
+      )}
+      {showGraduate && session.graduated && (
+        <FarewellModal
+          pet={pet}
+          session={session}
+          mode="graduate"
+          onExtend={handleExtend}
+          onGraduate={handleGraduate}
+          onCloseGraduate={onStartOver}
         />
       )}
     </section>

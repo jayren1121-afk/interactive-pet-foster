@@ -1,9 +1,8 @@
-import type { AlbumState, FosterSession, Lang, QuizAnswers, ShelterPet } from "./types";
+import type { AlbumState, FosterSession, QuizAnswers, ShelterPet } from "./types";
 
-const KEY = "furever-v1";
+const KEY = "furever-v2";
 
 export interface PersistShape {
-  lang: Lang;
   quiz: QuizAnswers | null;
   customPets: ShelterPet[];
   session: FosterSession | null;
@@ -11,7 +10,6 @@ export interface PersistShape {
 }
 
 const EMPTY: PersistShape = {
-  lang: "en",
   quiz: null,
   customPets: [],
   session: null,
@@ -20,14 +18,15 @@ const EMPTY: PersistShape = {
 
 export function loadState(): PersistShape {
   try {
-    const raw = localStorage.getItem(KEY);
+    const raw = localStorage.getItem(KEY) ?? localStorage.getItem("furever-v1");
     if (!raw) return { ...EMPTY, album: { stamps: [] } };
-    const parsed = JSON.parse(raw) as PersistShape;
+    const parsed = JSON.parse(raw) as PersistShape & { session?: FosterSession | null };
     return {
       ...EMPTY,
       ...parsed,
       customPets: parsed.customPets ?? [],
       album: parsed.album ?? { stamps: [] },
+      session: parsed.session ? normalizeSession(parsed.session) : null,
     };
   } catch {
     return { ...EMPTY, album: { stamps: [] } };
@@ -42,6 +41,8 @@ export function newSession(petId: string): FosterSession {
   return {
     petId,
     day: 1,
+    maxDays: 5,
+    cansGifted: 0,
     trust: 12,
     hunger: 40,
     energy: 70,
@@ -53,6 +54,40 @@ export function newSession(petId: string): FosterSession {
     habits: [],
     graduated: false,
     donated: false,
-    farewellSeen: false,
+    milestoneSeen: false,
+  };
+}
+
+export function normalizeSession(session: FosterSession): FosterSession {
+  return {
+    ...newSession(session.petId),
+    ...session,
+    maxDays: session.maxDays ?? 5,
+    cansGifted: session.cansGifted ?? 0,
+    milestoneSeen: session.milestoneSeen ?? false,
+  };
+}
+
+export function atMilestone(session: FosterSession): boolean {
+  return !session.graduated && session.day >= session.maxDays;
+}
+
+export function extendStay(session: FosterSession, petName: string): FosterSession {
+  const nextMax = session.maxDays + 5;
+  return {
+    ...session,
+    day: session.maxDays + 1,
+    maxDays: nextMax,
+    cansGifted: session.cansGifted + 1,
+    donated: true,
+    hunger: 0,
+    trust: Math.min(100, session.trust + 14),
+    energy: Math.min(100, session.energy + 12),
+    milestoneSeen: false,
+    memories: [
+      ...session.memories,
+      `Canned-food gift for ${petName} · stay extended to Day ${nextMax}`,
+    ].slice(-16),
+    habits: [...session.habits, { hour: new Date().getHours(), kind: "can" as const, at: Date.now() }].slice(-40),
   };
 }

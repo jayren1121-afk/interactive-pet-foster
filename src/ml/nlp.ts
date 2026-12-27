@@ -1,30 +1,12 @@
 import type { TraitVector } from "../types";
 
 const LEXICON: Record<keyof TraitVector, string[]> = {
-  shyness: [
-    "shy", "timid", "scared", "nervous", "fearful", "hide", "hiding", "skittish", "withdrawn",
-    "害羞", "怕生", "膽小", "躲", "緊張", "害怕",
-  ],
-  energy: [
-    "energetic", "playful", "zoom", "zoomies", "active", "run", "fetch", "hyper", "bouncy",
-    "活潑", "好動", "精力", "奔跑", "放電", "愛玩",
-  ],
-  affection: [
-    "affectionate", "cuddly", "clingy", "lap", "loves people", "friendly", "sweet", "velcro", "purr",
-    "親人", "撒嬌", "黏", "愛抱", "溫柔", "呼嚕",
-  ],
-  calm: [
-    "calm", "gentle", "quiet", "senior", "mellow", "peaceful", "laid-back", "nap", "dignified",
-    "溫和", "安靜", "沉穩", "高齡", "午睡", "乖",
-  ],
-  independence: [
-    "independent", "aloof", "space", "solo", "confident",
-    "獨立", "自己玩", "空間",
-  ],
-  play: [
-    "play", "toy", "chase", "game", "curious", "ball",
-    "玩具", "追逐", "好奇", "遊戲",
-  ],
+  shyness: ["shy", "timid", "scared", "nervous", "fearful", "hide", "hiding", "skittish", "withdrawn"],
+  energy: ["energetic", "playful", "zoom", "zoomies", "active", "run", "fetch", "hyper", "bouncy"],
+  affection: ["affectionate", "cuddly", "clingy", "lap", "loves people", "friendly", "sweet", "velcro", "purr"],
+  calm: ["calm", "gentle", "quiet", "senior", "mellow", "peaceful", "laid-back", "nap", "dignified"],
+  independence: ["independent", "aloof", "space", "solo", "confident"],
+  play: ["play", "toy", "chase", "game", "curious", "ball"],
 };
 
 function countHits(text: string, words: string[]): number {
@@ -44,7 +26,6 @@ export function extractTraits(story: string, ageMonths: number): TraitVector {
 
   const senior = ageMonths >= 84 ? 1 : 0;
   const young = ageMonths <= 8 ? 1 : 0;
-
   const clamp = (v: number) => Math.max(0.08, Math.min(0.96, v));
 
   return {
@@ -57,16 +38,14 @@ export function extractTraits(story: string, ageMonths: number): TraitVector {
   };
 }
 
-export function traitLabels(traits: TraitVector, lang: "en" | "zh"): string[] {
-  const pairs: [keyof TraitVector, string, string][] = [
-    ["shyness", "Shy / warming up", "害羞／慢熟"],
-    ["energy", "Energetic", "活力"],
-    ["affection", "Affectionate", "親人"],
-    ["calm", "Calm", "沉穩"],
-    ["independence", "Independent", "獨立"],
-    ["play", "Playful", "愛玩"],
+export function traitLabels(traits: TraitVector): string[] {
+  const pairs: [keyof TraitVector, string][] = [
+    ["shyness", "Shy / warming up"],
+    ["energy", "Energetic"],
+    ["affection", "Affectionate"],
+    ["calm", "Calm"],
+    ["independence", "Independent"],
+    ["play", "Playful"],
   ];
-  return pairs
-    .filter(([k]) => traits[k] >= 0.58)
-    .map(([, en, zh]) => (lang === "zh" ? zh : en));
+  return pairs.filter(([k]) => traits[k] >= 0.58).map(([, label]) => label);
 }

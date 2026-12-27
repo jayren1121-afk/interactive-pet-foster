@@ -5,10 +5,11 @@ Zero-token virtual foster pet and web sandbox for the Kaggle competition
 
 A visitor answers five personality questions. A client-side matchmaker
 (cosine trait similarity + a PetFinder-schema **Adoption Urgency** model)
-pairs them with a shelter dog or cat. The pixel pet lives with them for
-**five days**, then says goodbye and offers a simulated **$3 coffee → canned
-food** gift, labeled as a demo payment, 100% directed to PetFinder.my / the
-shelter.
+pairs them with a shelter dog or cat. The pixel pet lives with them in
+**5-day stays**. At Day 5, Day 10, Day 15, and later milestones, the pet
+asks to head back — unless the visitor treats them to a simulated **$3 can
+of food** and stays **5 more days**. The gift is labeled as a demo payment
+and is 100% directed to PetFinder.my / the shelter.
 
 **Operating cost:** $0 LLM tokens, $0 GPU, static hosting only.
 
@@ -32,22 +33,25 @@ python3 -m pip install -r ml/requirements.txt
 python3 ml/train_models.py
 ```
 
-Default language is English. Use **繁體中文** in the header to switch.
+The UI is English throughout.
 
 ## What to click (fresh-input path)
 
 1. **Match** — five questions → ranked shelter roster with explainability
    (`94% Soulmate Match · High Shelter Priority`).
 2. **Foster** — pat, feed, play, drag, park. Use
-   **Fast-Forward Day 1 → Day 5** to see the farewell card in under 30 seconds.
-3. **Shelter Desk** — type a brand-new pet. Trait NLP and urgency run in the
+   **Fast-Forward → Day 5** to reach the first milestone in under 30 seconds.
+3. On the milestone card, either **Treat to a can of food ($3) — Stay +5 more days!**
+   or **Send off with love (Graduate)**.
+4. After extending, the desk shows `Day 6 / 10` and **Fast-Forward → Day 10**.
+5. **Shelter Desk** — type a brand-new pet. Trait NLP and urgency run in the
    browser; you can foster that listing immediately.
-4. **Cost & Models** — live urgency features, logistic coefficients, Markov
+6. **Cost & Models** — live urgency features, logistic coefficients, Markov
    behavior weights, and the $0 cost table.
 
-The Day 5 card includes the simulated donation, a gratitude receipt, a
-PetFinder.my profile placeholder, a downloadable diary card, and a Foster
-Album stamp.
+Graduating opens the downloadable Foster Diary, a PetFinder.my profile
+placeholder, and a Foster Album stamp. Reaching Day 5 also unlocks the stamp,
+even if the visitor keeps extending.
 
 ## Sprites
 
@@ -66,10 +70,11 @@ redistribute the raw Kaggle starter CSVs.
 
 ## Simulated payment
 
-The $3 hook is a **competition demo**. No card is charged. Copy on the card:
+The $3 hook is a **competition demo**. No card is charged. Milestone copy:
 
-- EN: Save the price of a cup of coffee ($3) — treat [Name] to a can of food!
-- 繁中: 省下一杯咖啡的錢，送牠一個罐罐
+> Day 5 is here — time for me to head back… Save the price of a cup of coffee ($3) to treat me to a can of food, and I can stay with you for 5 more days!
+
+This repeatable +5-day loop is a voluntary alternative to a forced subscription.
 
 ## License
 

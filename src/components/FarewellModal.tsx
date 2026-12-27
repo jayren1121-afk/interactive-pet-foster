@@ -1,20 +1,22 @@
-import { useMemo, useState } from "react";
+import { useMemo } from "react";
 import { t } from "../i18n";
 import { spriteUrl } from "../pet/sprites";
-import type { FosterSession, Lang, ShelterPet } from "../types";
+import type { FosterSession, ShelterPet } from "../types";
 
 interface Props {
-  lang: Lang;
   pet: ShelterPet;
   session: FosterSession;
-  onClose: () => void;
-  onDonate: () => void;
+  mode: "milestone" | "graduate";
+  onExtend: () => void;
+  onGraduate: () => void;
+  onCloseGraduate: () => void;
 }
 
-export default function FarewellModal({ lang, pet, session, onClose, onDonate }: Props) {
-  const name = lang === "zh" ? pet.nameZh : pet.name;
-  const [receipt, setReceipt] = useState(session.donated);
-  const receiptId = useMemo(() => `FE-${pet.id.toUpperCase()}-${session.startedAt.toString().slice(-6)}`, [pet.id, session.startedAt]);
+export default function FarewellModal({ pet, session, mode, onExtend, onGraduate, onCloseGraduate }: Props) {
+  const receiptId = useMemo(
+    () => `FE-${pet.id.toUpperCase()}-${session.startedAt.toString().slice(-6)}-${session.cansGifted}`,
+    [pet.id, session.startedAt, session.cansGifted],
+  );
 
   function downloadDiary() {
     const canvas = document.createElement("canvas");
@@ -33,14 +35,14 @@ export default function FarewellModal({ lang, pet, session, onClose, onDonate }:
       ctx.drawImage(img, 40, 40, 148, 148);
       ctx.fillStyle = "#3c3028";
       ctx.font = "bold 28px Nunito, sans-serif";
-      ctx.fillText(`${name} · 5-Day Foster`, 224, 70);
+      ctx.fillText(`${pet.name} · Foster Diary`, 224, 70);
       ctx.font = "18px Nunito, sans-serif";
-      ctx.fillText(`${session.pets} pats · ${session.feeds} treats · ${session.plays} plays`, 224, 110);
-      ctx.fillText(`Trust ${session.trust}/100`, 224, 140);
-      ctx.fillText(lang === "zh" ? pet.shelterZh : pet.shelter, 224, 170);
+      ctx.fillText(`Day ${session.day} / ${session.maxDays} · ${session.cansGifted} cans gifted`, 224, 110);
+      ctx.fillText(`${session.pets} pats · ${session.feeds} treats · ${session.plays} plays`, 224, 140);
+      ctx.fillText(`Trust ${session.trust}/100`, 224, 170);
+      ctx.fillText(pet.shelter, 224, 200);
       ctx.font = "16px Nunito, sans-serif";
-      const story = lang === "zh" ? pet.storyZh : pet.storyEn;
-      wrapText(ctx, story, 40, 240, 560, 22);
+      wrapText(ctx, pet.storyEn, 40, 250, 560, 22);
       ctx.fillStyle = "#c4653d";
       ctx.fillText("FurEver · PetFinder.my demo", 40, 370);
       const a = document.createElement("a");
@@ -50,65 +52,69 @@ export default function FarewellModal({ lang, pet, session, onClose, onDonate }:
     };
   }
 
+  if (mode === "milestone") {
+    return (
+      <div className="modal-back" role="dialog" aria-modal="true" data-testid="milestone-modal">
+        <div className="modal">
+          <h2>{t("milestoneTitle", { day: session.maxDays })}</h2>
+          <p>
+            <strong>{pet.name}:</strong> {t("milestoneBody", { day: session.maxDays })}
+          </p>
+          <p>
+            <span className="sim-tag">{t("simulated")}</span>
+          </p>
+          <p className="meta">{t("donateDirect")}</p>
+          <div className="milestone-actions">
+            <button className="primary" data-testid="btn-extend" onClick={onExtend}>
+              {t("extendBtn")}
+            </button>
+            <button className="ghost" data-testid="btn-graduate" onClick={onGraduate}>
+              {t("graduateBtn")}
+            </button>
+          </div>
+        </div>
+      </div>
+    );
+  }
+
   return (
-    <div className="modal-back" role="dialog" aria-modal="true" data-testid="farewell-modal">
+    <div className="modal-back" role="dialog" aria-modal="true" data-testid="graduate-modal">
       <div className="modal">
         <div className="modal-head">
-          <h2>{t(lang, "farewellTitle")}</h2>
-          <button className="ghost" onClick={onClose}>{t(lang, "close")}</button>
+          <h2>{t("graduateTitle", { name: pet.name })}</h2>
+          <button className="ghost" data-testid="graduate-close" onClick={onCloseGraduate}>{t("close")}</button>
         </div>
-        <p>
-          <strong>{name}:</strong> {t(lang, "farewellBody")}
-        </p>
+        <p>{t("graduateBody", { name: pet.name })}</p>
         <div className="diary">
           <img className="pixel" src={spriteUrl(pet.breedId, "happy")} alt="" width={96} height={96} />
-          <h3>{t(lang, "diaryTitle")}</h3>
-          <p className="meta">{t(lang, "shareHint")}</p>
+          <h3>{t("diaryTitle")}</h3>
+          <p className="meta">{t("shareHint")}</p>
           <p>
-            {t(lang, "pats")}: {session.pets} · {t(lang, "treats")}: {session.feeds} · {t(lang, "plays")}: {session.plays} · {t(lang, "trust")}: {session.trust}
+            {t("pats")}: {session.pets} · {t("treats")}: {session.feeds} · {t("plays")}: {session.plays} · {t("cans")}: {session.cansGifted} · {t("trust")}: {session.trust}
           </p>
           <ul>
-            {session.memories.slice(-5).map((m) => (
+            {session.memories.slice(-6).map((m) => (
               <li key={m}>{m}</li>
             ))}
           </ul>
-          <button className="ghost" onClick={downloadDiary}>{t(lang, "downloadDiary")}</button>
+          <button className="ghost" onClick={downloadDiary}>{t("downloadDiary")}</button>
         </div>
-        <p style={{ marginTop: 16 }}>
-          <span className="sim-tag">{t(lang, "simulated")}</span>
-        </p>
-        <p>
-          <strong>{lang === "zh" ? t(lang, "coffeeCta") : t(lang, "coffeeCta", { name })}</strong>
-        </p>
-        <p className="meta">{t(lang, "coffeeZhNote")}</p>
-        <p className="meta">{t(lang, "donateDirect")}</p>
-        {!receipt ? (
-          <button
-            className="primary"
-            data-testid="btn-donate"
-            onClick={() => {
-              onDonate();
-              setReceipt(true);
-            }}
-          >
-            {t(lang, "donateBtn")}
-          </button>
-        ) : (
-          <div className="receipt">
-            <strong>{t(lang, "receiptTitle")}</strong>
-            <p>{t(lang, "receiptBody", { name })}</p>
-            <p className="mono">{t(lang, "receiptId")}: {receiptId}</p>
+        {session.cansGifted > 0 && (
+          <div className="receipt" style={{ marginTop: 12 }}>
+            <strong>{t("receiptTitle")}</strong>
+            <p>{t("receiptBody", { name: pet.name })}</p>
+            <p className="mono">{t("receiptId")}: {receiptId}</p>
           </div>
         )}
         <p>
           <a href="https://www.petfinder.my/" target="_blank" rel="noreferrer">
-            {t(lang, "viewProfile")}
+            {t("viewProfile")}
           </a>
-          <span className="meta"> — {t(lang, "profilePlaceholder")}</span>
+          <span className="meta"> — {t("profilePlaceholder")}</span>
         </p>
-        <p className="badge ok">{t(lang, "stampUnlocked")}</p>
+        <p className="badge ok">{t("stampUnlocked")}</p>
         <div className="controls" style={{ marginTop: 12 }}>
-          <button className="ghost" data-testid="farewell-close" onClick={onClose}>{t(lang, "close")}</button>
+          <button className="primary" data-testid="btn-foster-new" onClick={onCloseGraduate}>{t("startOver")}</button>
         </div>
       </div>
     </div>

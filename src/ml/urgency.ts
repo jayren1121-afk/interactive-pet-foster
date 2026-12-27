@@ -9,7 +9,7 @@ export interface UrgencyBreakdown {
 }
 
 function featureMap(pet: ShelterPet): Record<string, number> {
-  const desc = `${pet.storyEn} ${pet.storyZh}`;
+  const desc = pet.storyEn;
   return {
     age_months: pet.ageMonths,
     is_dog: pet.species === "dog" ? 1 : 0,

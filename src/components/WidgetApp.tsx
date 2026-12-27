@@ -1,18 +1,17 @@
 import { useEffect, useState } from "react";
 import { SEED_ROSTER } from "../data/roster";
 import { applyInteraction, initialMind, tickMind, type BehaviorMind } from "../pet/behavior";
-import { loadState, saveState } from "../storage";
+import { loadState, newSession, saveState } from "../storage";
 import type { FosterSession, ShelterPet } from "../types";
 import PixelPet from "./PixelPet";
 
 export default function WidgetApp() {
-  const persisted = loadState();
-  const roster = [...SEED_ROSTER, ...persisted.customPets];
-  const session0 = persisted.session;
-  const pet: ShelterPet | null = session0 ? roster.find((p) => p.id === session0.petId) ?? roster[0] : roster[0];
-  const [session, setSession] = useState<FosterSession | null>(session0);
+  const [session, setSession] = useState<FosterSession | null>(() => loadState().session);
+  const [customPets, setCustomPets] = useState<ShelterPet[]>(() => loadState().customPets);
   const [mind, setMind] = useState<BehaviorMind>(initialMind);
-  const lang = persisted.lang;
+
+  const roster = [...SEED_ROSTER, ...customPets];
+  const pet: ShelterPet | null = session ? roster.find((p) => p.id === session.petId) ?? roster[0] : roster[0];
 
   useEffect(() => {
     document.body.style.background = "transparent";
@@ -20,13 +19,20 @@ export default function WidgetApp() {
   }, []);
 
   useEffect(() => {
+    const id = window.setInterval(() => {
+      const latest = loadState();
+      setSession(latest.session);
+      setCustomPets(latest.customPets);
+    }, 1500);
+    return () => window.clearInterval(id);
+  }, []);
+
+  useEffect(() => {
     if (!pet) return;
     const id = window.setInterval(() => {
+      const live = session ?? newSession(pet.id);
       setMind((m) => {
-        const next = tickMind(m, pet, session ?? {
-          petId: pet.id, day: 1, trust: 20, hunger: 40, energy: 70, startedAt: Date.now(),
-          pets: 0, feeds: 0, plays: 0, memories: [], habits: [], graduated: false, donated: false, farewellSeen: false,
-        }, lang, null);
+        const next = tickMind(m, pet, live, null);
         if (window.fureverDesktop && !next.parked && (next.state === "walk" || next.state === "chase")) {
           window.fureverDesktop.getScreenWorkArea().then((area) => {
             window.fureverDesktop?.getPetWindowBounds().then((b) => {
@@ -44,7 +50,7 @@ export default function WidgetApp() {
       });
     }, 2400);
     return () => window.clearInterval(id);
-  }, [pet, session, lang]);
+  }, [pet, session]);
 
   if (!pet) return null;
 
@@ -56,7 +62,7 @@ export default function WidgetApp() {
           <button className="ghost" onClick={() => {
             setMind((m) => ({ ...m, parked: true, state: "sit" }));
             window.fureverDesktop?.parkPet();
-          }}>▢</button>
+          }}>Park</button>
         </div>
         <PixelPet
           breedId={pet.breedId}
@@ -68,7 +74,7 @@ export default function WidgetApp() {
           onPat={() => {
             const result = applyInteraction(mind, "pet");
             setMind(result.mind);
-            if (result.accepted && session) {
+            if (result.accepted && session && !session.graduated) {
               const next = { ...session, pets: session.pets + 1, trust: Math.min(100, session.trust + 3) };
               setSession(next);
               saveState({ ...loadState(), session: next });

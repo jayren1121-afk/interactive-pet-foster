@@ -2,7 +2,7 @@ import { useMemo, useState } from "react";
 import { t } from "../i18n";
 import { formatMatchLine, matchPets } from "../ml/matchmaker";
 import { spriteUrl } from "../pet/sprites";
-import type { Lang, QuizAnswers, ShelterPet } from "../types";
+import type { QuizAnswers, ShelterPet } from "../types";
 
 const QUESTIONS: {
   key: keyof QuizAnswers;
@@ -17,14 +17,13 @@ const QUESTIONS: {
 ];
 
 interface Props {
-  lang: Lang;
   roster: ShelterPet[];
   saved: QuizAnswers | null;
   onSave: (answers: QuizAnswers) => void;
   onFoster: (pet: ShelterPet) => void;
 }
 
-export default function QuizTab({ lang, roster, saved, onSave, onFoster }: Props) {
+export default function QuizTab({ roster, saved, onSave, onFoster }: Props) {
   const [step, setStep] = useState(saved ? 5 : 0);
   const [answers, setAnswers] = useState<Partial<QuizAnswers>>(saved ?? {});
   const complete = QUESTIONS.every((q) => answers[q.key]);
@@ -36,32 +35,32 @@ export default function QuizTab({ lang, roster, saved, onSave, onFoster }: Props
   if (step >= 5 && complete) {
     return (
       <section className="card">
-        <h2>{t(lang, "matchesTitle")}</h2>
-        <p className="lead">{t(lang, "matchesLead")}</p>
+        <h2>{t("matchesTitle")}</h2>
+        <p className="lead">{t("matchesLead")}</p>
         <div className="match-grid">
           {results.map((r, i) => (
             <article key={r.pet.id} className={`pet-card ${i === 0 ? "featured" : ""}`}>
               <img className="pixel" src={spriteUrl(r.pet.breedId, "sit")} alt="" />
-              <h3 style={{ margin: "6px 0" }}>{lang === "zh" ? r.pet.nameZh : r.pet.name}</h3>
+              <h3 style={{ margin: "6px 0" }}>{r.pet.name}</h3>
               <div className="meta">
-                {lang === "zh" ? r.pet.breedZh : r.pet.breedEn} · {lang === "zh" ? r.pet.cityZh : r.pet.city}
+                {r.pet.breedEn} · {r.pet.city}
               </div>
-              <p><strong>{formatMatchLine(r, lang)}</strong></p>
+              <p><strong>{formatMatchLine(r)}</strong></p>
               <span className={`badge ${r.urgency >= 0.58 ? "high" : ""}`}>
-                {t(lang, "waiting")}: {r.pet.daysWaiting} {t(lang, "days")}
+                {t("waiting")}: {r.pet.daysWaiting} {t("days")}
               </span>
-              <p className="meta">{t(lang, "matchExplain")}</p>
+              <p className="meta">{t("matchExplain")}</p>
               <ul className="meta">
-                {(lang === "zh" ? r.reasonsZh : r.reasonsEn).slice(0, 3).map((line) => (
+                {r.reasons.slice(0, 3).map((line) => (
                   <li key={line}>{line}</li>
                 ))}
               </ul>
-              <button className="primary" data-testid={`start-foster-${r.pet.id}`} onClick={() => onFoster(r.pet)}>{t(lang, "startFoster")}</button>
+              <button className="primary" data-testid={`start-foster-${r.pet.id}`} onClick={() => onFoster(r.pet)}>{t("startFoster")}</button>
             </article>
           ))}
         </div>
         <p>
-          <button className="ghost" onClick={() => { setStep(0); setAnswers({}); }}>{t(lang, "retake")}</button>
+          <button className="ghost" onClick={() => { setStep(0); setAnswers({}); }}>{t("retake")}</button>
         </p>
       </section>
     );
@@ -72,10 +71,10 @@ export default function QuizTab({ lang, roster, saved, onSave, onFoster }: Props
 
   return (
     <section className="card">
-      <h2>{t(lang, "quizTitle")}</h2>
-      <p className="lead">{t(lang, "quizLead")}</p>
-      <p className="meta">{t(lang, "quizProgress")} {step + 1} / 5</p>
-      <h3>{t(lang, q.title)}</h3>
+      <h2>{t("quizTitle")}</h2>
+      <p className="lead">{t("quizLead")}</p>
+      <p className="meta">{t("quizProgress")} {step + 1} / 5</p>
+      <h3>{t(q.title)}</h3>
       {q.options.map((opt) => (
         <button
           key={opt.value}
@@ -83,13 +82,13 @@ export default function QuizTab({ lang, roster, saved, onSave, onFoster }: Props
           className={`option ${current === opt.value ? "picked" : ""}`}
           onClick={() => setAnswers((a) => ({ ...a, [q.key]: opt.value }))}
         >
-          {t(lang, opt.label)}
+          {t(opt.label)}
         </button>
       ))}
       <div className="controls" style={{ marginTop: 12 }}>
-        <button className="ghost" disabled={step === 0} onClick={() => setStep((s) => s - 1)}>{t(lang, "back")}</button>
+        <button className="ghost" disabled={step === 0} onClick={() => setStep((s) => s - 1)}>{t("back")}</button>
         {step < 4 ? (
-          <button className="primary" data-testid="quiz-next" disabled={!current} onClick={() => setStep((s) => s + 1)}>{t(lang, "next")}</button>
+          <button className="primary" data-testid="quiz-next" disabled={!current} onClick={() => setStep((s) => s + 1)}>{t("next")}</button>
         ) : (
           <button
             className="primary"
@@ -100,7 +99,7 @@ export default function QuizTab({ lang, roster, saved, onSave, onFoster }: Props
               setStep(5);
             }}
           >
-            {t(lang, "seeMatches")}
+            {t("seeMatches")}
           </button>
         )}
       </div>

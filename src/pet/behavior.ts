@@ -1,4 +1,4 @@
-import type { FosterSession, Lang, PetState, Pose, ShelterPet } from "../types";
+import type { FosterSession, PetState, Pose, ShelterPet } from "../types";
 
 export interface BehaviorMind {
   state: PetState;
@@ -45,22 +45,22 @@ function softmaxPick(weights: Record<PetState, number>, rng = Math.random): PetS
 }
 
 export function markovWeights(pet: ShelterPet, session: FosterSession, mind: BehaviorMind): Record<PetState, number> {
-  const t = pet.traits;
+  const traits = pet.traits;
   const day = session.day;
   const trust = session.trust / 100;
   const hour = new Date().getHours();
   const night = hour >= 22 || hour < 7;
   const senior = pet.ageMonths >= 84;
-  const shyWarm = t.shyness * Math.max(0, 1 - (day - 1) / 4) * (1 - trust * 0.7);
+  const shyWarm = traits.shyness * Math.max(0, 1 - (day - 1) / 4) * (1 - trust * 0.7);
   const habitBoost = habitAffinity(session);
 
   const w: Record<PetState, number> = {
-    sit: 0.28 + t.calm * 0.2,
-    walk: 0.12 + t.energy * 0.35 + (pet.species === "dog" ? 0.08 : 0),
-    happy: 0.08 + t.affection * 0.18 + trust * 0.2 + habitBoost,
+    sit: 0.28 + traits.calm * 0.2,
+    walk: 0.12 + traits.energy * 0.35 + (pet.species === "dog" ? 0.08 : 0),
+    happy: 0.08 + traits.affection * 0.18 + trust * 0.2 + habitBoost,
     sleep: 0.1 + (senior ? 0.35 : 0) + (night ? 0.28 : 0) + (session.energy < 30 ? 0.2 : 0),
     hide: 0.04 + shyWarm * 0.7,
-    chase: 0.04 + t.play * 0.22 + t.energy * 0.12 - shyWarm * 0.2,
+    chase: 0.04 + traits.play * 0.22 + traits.energy * 0.12 - shyWarm * 0.2,
   };
 
   if (mind.parked) {
@@ -82,39 +82,27 @@ function habitAffinity(session: FosterSession): number {
   return Math.min(0.25, near * 0.04);
 }
 
-const BUBBLES: Record<Lang, Record<string, string[]>> = {
-  en: {
-    sit: ["Just watching the room.", "Is this my spot now?", "I can sit. I am sitting."],
-    walk: ["Sniff patrol.", "Left, then right, then you.", "The floor is interesting."],
-    happy: ["That pat landed perfectly.", "Heart acquired.", "Again? Yes again."],
-    sleep: ["Zzz… kennel dreams.", "Five more minutes of sun.", "Do not move the warm square."],
-    hide: ["I am a very small shadow.", "Day {day}. Still learning you.", "Soft voice, please."],
-    chase: ["Cursor! Cursor!", "I can catch that.", "Play is a kind of hello."],
-    hungry: ["Is it treat o'clock?", "My bowl looks philosophical."],
-    night: ["The lamp is nice.", "Night shift nap soon."],
-    day5: ["It's Day 5 — time for me to head back to the shelter."],
-  },
-  zh: {
-    sit: ["我在看這個房間。", "這裡現在是我的位置嗎？", "我會坐下。我正在坐下。"],
-    walk: ["嗅聞巡邏中。", "左邊、右邊，然後是你。", "地板很有趣。"],
-    happy: ["那一下摸摸剛剛好。", "愛心入手。", "再一次？好，再一次。"],
-    sleep: ["Zzz… 夢到犬舍。", "再晒五分鐘太陽。", "不要移走那塊溫暖。"],
-    hide: ["我是一個很小的影子。", "第 {day} 天，還在認識你。", "請用輕一點的聲音。"],
-    chase: ["游標！游標！", "我抓得到。", "玩耍也是一種打招呼。"],
-    hungry: ["現在是零食時間嗎？", "碗看起來很哲學。"],
-    night: ["這盞燈不錯。", "快到夜班午睡了。"],
-    day5: ["今天是第五天——我該回收容所了。"],
-  },
+const BUBBLES: Record<string, string[]> = {
+  sit: ["Just watching the room.", "Is this my spot now?", "I can sit. I am sitting."],
+  walk: ["Sniff patrol.", "Left, then right, then you.", "The floor is interesting."],
+  happy: ["That pat landed perfectly.", "Heart acquired.", "Again? Yes again."],
+  sleep: ["Zzz... kennel dreams.", "Five more minutes of sun.", "Do not move the warm square."],
+  hide: ["I am a very small shadow.", "Day {day}. Still learning you.", "Soft voice, please."],
+  chase: ["Cursor! Cursor!", "I can catch that.", "Play is a kind of hello."],
+  hungry: ["Is it treat o'clock?", "My bowl looks philosophical."],
+  night: ["The lamp is nice.", "Night shift nap soon."],
+  milestone: ["Day {day} is here — a can of food would let me stay 5 more days."],
 };
 
-export function pickBubble(pet: ShelterPet, session: FosterSession, state: PetState, lang: Lang): string {
-  const pack = BUBBLES[lang];
-  if (session.day >= 5 && Math.random() < 0.45) return pack.day5[0];
-  if (session.hunger > 72 && Math.random() < 0.5) return pick(pack.hungry);
+export function pickBubble(pet: ShelterPet, session: FosterSession, state: PetState): string {
+  if (!session.graduated && session.day >= session.maxDays && Math.random() < 0.55) {
+    return BUBBLES.milestone[0].replace("{day}", String(session.maxDays));
+  }
+  if (session.hunger > 72 && Math.random() < 0.5) return pick(BUBBLES.hungry);
   const hour = new Date().getHours();
-  if ((hour >= 22 || hour < 7) && Math.random() < 0.4) return pick(pack.night);
-  const line = pick(pack[state] ?? pack.sit);
-  return line.replace("{day}", String(session.day)).replace("{name}", lang === "zh" ? pet.nameZh : pet.name);
+  if ((hour >= 22 || hour < 7) && Math.random() < 0.4) return pick(BUBBLES.night);
+  const line = pick(BUBBLES[state] ?? BUBBLES.sit);
+  return line.replace("{day}", String(session.day)).replace("{name}", pet.name);
 }
 
 function pick(list: string[]): string {
@@ -125,10 +113,9 @@ export function tickMind(
   mind: BehaviorMind,
   pet: ShelterPet,
   session: FosterSession,
-  lang: Lang,
   cursorX: number | null,
 ): BehaviorMind {
-  const next = { ...mind, recentPats: mind.recentPats.filter((t) => Date.now() - t < 8000) };
+  const next = { ...mind, recentPats: mind.recentPats.filter((stamp) => Date.now() - stamp < 8000) };
   const weights = markovWeights(pet, session, next);
   next.state = softmaxPick(weights);
 
@@ -144,7 +131,7 @@ export function tickMind(
   }
 
   if (Math.random() < 0.42) {
-    next.bubble = pickBubble(pet, session, next.state, lang);
+    next.bubble = pickBubble(pet, session, next.state);
   } else if (Math.random() < 0.35) {
     next.bubble = null;
   }
@@ -157,13 +144,13 @@ export function applyInteraction(
   kind: "pet" | "feed" | "play",
 ): { mind: BehaviorMind; accepted: boolean } {
   const now = Date.now();
-  const recent = mind.recentPats.filter((t) => now - t < 1500);
+  const recent = mind.recentPats.filter((stamp) => now - stamp < 1500);
   if (kind === "pet" && recent.length >= 4) {
     return { mind: { ...mind, recentPats: recent }, accepted: false };
   }
   const next: BehaviorMind = {
     ...mind,
-    state: kind === "play" ? "happy" : kind === "feed" ? "happy" : "happy",
+    state: "happy",
     lastInteract: now,
     recentPats: kind === "pet" ? [...recent, now] : mind.recentPats,
     bubble: null,
@@ -176,20 +163,13 @@ function clamp(v: number, lo: number, hi: number): number {
   return Math.max(lo, Math.min(hi, v));
 }
 
-export function dayCaption(day: number, lang: Lang): string {
-  const en = [
-    "Day 1 · New smells. Stay gentle.",
-    "Day 2 · Routines start to stick.",
-    "Day 3 · Trust is showing.",
-    "Day 4 · Almost family.",
-    "Day 5 · A warm goodbye.",
-  ];
-  const zh = [
-    "第 1 天 · 新氣味，請溫柔一點。",
-    "第 2 天 · 作息開始記住你。",
-    "第 3 天 · 信任露出來了。",
-    "第 4 天 · 幾乎像家人。",
-    "第 5 天 · 溫柔道別。",
-  ];
-  return (lang === "zh" ? zh : en)[Math.max(0, Math.min(4, day - 1))];
+export function dayCaption(day: number, maxDays: number): string {
+  if (day >= maxDays) return `Day ${day} · A warm pause before the next chapter.`;
+  if (day === 1) return "Day 1 · New smells. Stay gentle.";
+  if (day === 2) return "Day 2 · Routines start to stick.";
+  if (day === 3) return "Day 3 · Trust is showing.";
+  if (day === 4) return "Day 4 · Almost family.";
+  if (day % 5 === 1) return `Day ${day} · A fresh can of food, and five more cozy days.`;
+  if (day % 5 === 0) return `Day ${day} · Almost time to decide together.`;
+  return `Day ${day} · Still here, still learning your footsteps.`;
 }

@@ -1,4 +1,3 @@
-export type Lang = "en" | "zh";
 export type Species = "dog" | "cat";
 export type Pose = "sit" | "walk" | "happy" | "sleep";
 export type TabId = "quiz" | "foster" | "shelter" | "lab";
@@ -17,17 +16,13 @@ export interface TraitVector {
 export interface ShelterPet {
   id: string;
   name: string;
-  nameZh: string;
   species: Species;
   breedId: string;
   breedEn: string;
-  breedZh: string;
   ageMonths: number;
   gender: "male" | "female";
   city: string;
-  cityZh: string;
   shelter: string;
-  shelterZh: string;
   vaccinated: boolean;
   dewormed: boolean;
   sterilized: boolean;
@@ -38,7 +33,6 @@ export interface ShelterPet {
   daysWaiting: number;
   mixed: boolean;
   storyEn: string;
-  storyZh: string;
   traits: TraitVector;
   custom?: boolean;
 }
@@ -57,19 +51,20 @@ export interface MatchResult {
   urgency: number;
   score: number;
   percent: number;
-  reasonsEn: string[];
-  reasonsZh: string[];
+  reasons: string[];
 }
 
 export interface HabitLog {
   hour: number;
-  kind: "pet" | "feed" | "play";
+  kind: "pet" | "feed" | "play" | "can";
   at: number;
 }
 
 export interface FosterSession {
   petId: string;
   day: number;
+  maxDays: number;
+  cansGifted: number;
   trust: number;
   hunger: number;
   energy: number;
@@ -81,7 +76,7 @@ export interface FosterSession {
   habits: HabitLog[];
   graduated: boolean;
   donated: boolean;
-  farewellSeen: boolean;
+  milestoneSeen: boolean;
 }
 
 export interface AlbumState {
