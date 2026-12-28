@@ -57,8 +57,8 @@ export default function FarewellModal({ pet, session, mode, onExtend, onGraduate
 
   if (mode === "milestone") {
     return (
-      <div className="modal-back" role="dialog" aria-modal="true" data-testid="milestone-modal">
-        <div className="modal">
+      <div className="modal-back soft" role="dialog" aria-modal="true" data-testid="milestone-modal">
+        <div className="modal compact">
           <h2>{t("milestoneTitle", { day: session.maxDays })}</h2>
           <p>
             <strong>{name}</strong> {t("milestoneBody", { day: session.maxDays })}
@@ -81,8 +81,8 @@ export default function FarewellModal({ pet, session, mode, onExtend, onGraduate
   }
 
   return (
-    <div className="modal-back" role="dialog" aria-modal="true" data-testid="graduate-modal">
-      <div className="modal">
+    <div className="modal-back soft" role="dialog" aria-modal="true" data-testid="graduate-modal">
+      <div className="modal compact">
         <div className="modal-head">
           <h2>{t("graduateTitle", { name })}</h2>
           <button className="ghost" data-testid="graduate-close" onClick={onCloseGraduate}>{t("close")}</button>

@@ -3,10 +3,12 @@
 Zero-token virtual foster pet and web sandbox for the Kaggle competition
 [PetFinder.my - AI Fur Good](https://www.kaggle.com/competitions/petfinder-ai-fur-good).
 
-A visitor answers five personality questions. A client-side matchmaker
+The main screen is a cozy **pixel courtyard**. A compact **我要領養寵物**
+popup collects personality chips, then an on-device matchmaker
 (cosine trait similarity + a PetFinder-schema **Adoption Urgency** model)
-pairs them with a shelter dog or cat. The pixel pet lives with them in
-**5-day stays**. At Day 5, Day 10, Day 15, and later milestones, the pet
+ranks shelter dogs and cats. The chosen pixel pet lives in the courtyard in
+**5-day stays**. Shelter Desk and Cost & Models stay in the codebase, unmounted
+from the main view. At Day 5, Day 10, Day 15, and later milestones, the pet
 asks to head back — unless the visitor treats them to a simulated **$3 can
 of food** and stays **5 more days**. The gift is labeled as a demo payment
 and is 100% directed to PetFinder.my / the shelter.
@@ -37,16 +39,13 @@ The rendered UI is currently **Taiwan Traditional Chinese** for review (`LOCALE 
 
 ## What to click (fresh-input path)
 
-1. **配對測驗** — five questions → ranked shelter roster with explainability.
-2. **寄養桌寵** — 摸摸牠, 餵零食, 一起玩, drag, 停靠角落. Use
-   **快轉 → 第 5 天** to reach the first milestone in under 30 seconds.
-3. On the milestone card, either **請牠吃一個罐罐（$3）— 再多待 5 天！**
-   or **溫柔送牠畢業（領取寄養日記卡）**.
-4. After extending, the desk shows `第 6 / 10 天` and **快轉 → 第 10 天**.
-5. **收容所建檔** — type a brand-new pet. Trait NLP and urgency run in the
-   browser; you can foster that listing immediately.
-6. **成本與模型** — live urgency features, logistic coefficients, Markov
-   behavior weights, and the $0 cost table.
+1. Open the **像素庭院** home screen. Shelter pets wander in the yard.
+2. Click **我要領養寵物** — a compact popup, not a full-screen form.
+3. Pick species, personality chips, and rhythm, then **AI 幫我推薦最合適的毛孩**.
+4. Choose **帶牠回家（寄養 5 天）**. The pet becomes the courtyard companion.
+5. 摸摸牠, 餵零食, 一起玩, drag. Use **快轉 → 第 5 天**.
+6. On the milestone card, either **請牠吃一個罐罐（$3）— 再多待 5 天！**
+   or **溫柔送牠畢業**. After extending, the HUD shows `第 6 / 10 天`.
 
 Graduating opens the downloadable Foster Diary, a PetFinder.my profile
 placeholder, and a Foster Album stamp. Reaching Day 5 also unlocks the stamp,

@@ -1,6 +1,6 @@
 import { t } from "../i18n";
 import { modelWeights, scoreUrgency, urgencyBand } from "./urgency";
-import type { MatchResult, QuizAnswers, ShelterPet, TraitVector } from "../types";
+import type { AdoptPrefs, MatchResult, QuizAnswers, ShelterPet, TraitVector } from "../types";
 
 const TRAIT_KEYS = modelWeights.compatibility.trait_keys as (keyof TraitVector)[];
 
@@ -30,6 +30,60 @@ export function quizToTraits(answers: QuizAnswers): TraitVector {
 
 function clamp(v: number): number {
   return Math.max(0.05, Math.min(0.98, v));
+}
+
+export function prefsToTraits(prefs: AdoptPrefs): TraitVector {
+  const has = (chip: AdoptPrefs["personalities"][number]) => prefs.personalities.includes(chip);
+  let energy = 0.5;
+  let affection = 0.52;
+  let calm = 0.5;
+  let independence = 0.46;
+  let play = 0.5;
+  let shyness = 0.3;
+
+  if (has("playful")) {
+    energy += 0.3;
+    play += 0.32;
+    calm -= 0.14;
+  }
+  if (has("gentle")) {
+    affection += 0.22;
+    calm += 0.12;
+    shyness -= 0.04;
+  }
+  if (has("quiet")) {
+    independence += 0.3;
+    calm += 0.18;
+    affection -= 0.12;
+    energy -= 0.14;
+    play -= 0.1;
+  }
+  if (has("shy")) {
+    shyness += 0.34;
+    affection -= 0.04;
+    independence += 0.08;
+  }
+  if (has("cuddly")) {
+    affection += 0.3;
+    independence -= 0.2;
+    shyness -= 0.06;
+  }
+  if (has("steady")) {
+    calm += 0.28;
+    energy -= 0.12;
+    play -= 0.08;
+  }
+  if (prefs.rhythm === "early") energy += 0.06;
+  if (prefs.rhythm === "night") calm += 0.05;
+
+  return {
+    energy: clamp(energy),
+    affection: clamp(affection),
+    calm: clamp(calm),
+    independence: clamp(independence),
+    play: clamp(play),
+    shyness: clamp(shyness),
+  };
 }
 
 function vec(traits: TraitVector): number[] {
@@ -72,8 +126,12 @@ function reasons(pet: ShelterPet, answers: QuizAnswers, compat: number, urgency:
   return lines;
 }
 
-export function matchPets(answers: QuizAnswers, roster: ShelterPet[]): MatchResult[] {
-  const user = quizToTraits(answers);
+function rankPets(
+  user: TraitVector,
+  species: QuizAnswers["species"],
+  roster: ShelterPet[],
+  reasonFor: (pet: ShelterPet, compat: number, urgency: number) => string[],
+): MatchResult[] {
   const blend = modelWeights.compatibility.urgency_blend;
   const penalty = modelWeights.compatibility.species_mismatch_penalty;
 
@@ -81,7 +139,7 @@ export function matchPets(answers: QuizAnswers, roster: ShelterPet[]): MatchResu
     const compatibility = cosine(vec(user), vec(pet.traits));
     const urgency = scoreUrgency(pet).blended;
     let score = (1 - blend) * compatibility + blend * urgency;
-    if (answers.species !== "either" && answers.species !== pet.species) {
+    if (species !== "either" && species !== pet.species) {
       score -= penalty;
     }
     return {
@@ -90,11 +148,37 @@ export function matchPets(answers: QuizAnswers, roster: ShelterPet[]): MatchResu
       urgency,
       score,
       percent: Math.round(Math.max(0, Math.min(0.99, score)) * 100),
-      reasons: reasons(pet, answers, compatibility, urgency),
+      reasons: reasonFor(pet, compatibility, urgency),
     };
   });
 
   return scored.sort((a, b) => b.score - a.score);
+}
+
+export function matchPets(answers: QuizAnswers, roster: ShelterPet[]): MatchResult[] {
+  const user = quizToTraits(answers);
+  return rankPets(user, answers.species, roster, (pet, compat, urgency) =>
+    reasons(pet, answers, compat, urgency),
+  );
+}
+
+export function matchPetsFromPrefs(prefs: AdoptPrefs, roster: ShelterPet[]): MatchResult[] {
+  const user = prefsToTraits(prefs);
+  return rankPets(user, prefs.species, roster, (pet, compat, urgency) => {
+    const lines: string[] = [];
+    if (compat >= 0.9) lines.push(t("reasonCompat"));
+    if (prefs.personalities.includes("quiet") && pet.traits.calm > 0.7) lines.push(t("reasonCalm"));
+    if (prefs.personalities.includes("playful") && pet.traits.energy > 0.7) lines.push(t("reasonEnergy"));
+    if ((prefs.personalities.includes("cuddly") || prefs.personalities.includes("gentle")) && pet.traits.affection > 0.75) {
+      lines.push(t("reasonVelcro"));
+    }
+    if (pet.ageMonths >= 84) lines.push(t("reasonSenior"));
+    if (pet.mixed) lines.push(t("reasonMixed"));
+    if (pet.daysWaiting >= 60) lines.push(t("reasonWait", { days: pet.daysWaiting }));
+    if (urgencyBand(urgency) === "high") lines.push(t("reasonUrgency"));
+    if (lines.length === 0) lines.push(t("reasonBalanced"));
+    return lines;
+  });
 }
 
 export function formatMatchLine(result: MatchResult): string {

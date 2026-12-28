@@ -1,10 +1,11 @@
 import { t } from "./i18n";
-import type { AlbumState, FosterSession, QuizAnswers, ShelterPet } from "./types";
+import type { AdoptPrefs, AlbumState, FosterSession, QuizAnswers, ShelterPet } from "./types";
 
 const KEY = "furever-v2";
 
 export interface PersistShape {
   quiz: QuizAnswers | null;
+  adoptPrefs: AdoptPrefs | null;
   customPets: ShelterPet[];
   session: FosterSession | null;
   album: AlbumState;
@@ -12,6 +13,7 @@ export interface PersistShape {
 
 const EMPTY: PersistShape = {
   quiz: null,
+  adoptPrefs: null,
   customPets: [],
   session: null,
   album: { stamps: [] },
@@ -26,6 +28,7 @@ export function loadState(): PersistShape {
       ...EMPTY,
       ...parsed,
       customPets: parsed.customPets ?? [],
+      adoptPrefs: parsed.adoptPrefs ?? null,
       album: parsed.album ?? { stamps: [] },
       session: parsed.session ? normalizeSession(parsed.session) : null,
     };

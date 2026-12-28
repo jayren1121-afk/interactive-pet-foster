@@ -3,6 +3,14 @@ export type Pose = "sit" | "walk" | "happy" | "sleep";
 export type TabId = "quiz" | "foster" | "shelter" | "lab";
 export type PetState = "sit" | "walk" | "happy" | "sleep" | "hide" | "chase";
 export type SpeciesPref = "dog" | "cat" | "either";
+export type PersonalityChip = "playful" | "gentle" | "quiet" | "shy" | "cuddly" | "steady";
+export type RhythmPref = "early" | "night" | "flex";
+
+export interface AdoptPrefs {
+  species: SpeciesPref;
+  personalities: PersonalityChip[];
+  rhythm: RhythmPref;
+}
 
 export interface TraitVector {
   energy: number;
