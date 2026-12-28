@@ -28,6 +28,14 @@ const desktopApi = {
     ipcRenderer.on("pet-command", listener);
     return () => ipcRenderer.removeListener("pet-command", listener);
   },
+  startDesktopTargetPlacement: (mode, extra) => {
+    ipcRenderer.send("start-desktop-target-placement", { mode, ...(extra || {}) });
+  },
+  onDesktopChase: (callback) => {
+    const listener = (_event, payload) => callback(payload);
+    ipcRenderer.on("desktop-chase", listener);
+    return () => ipcRenderer.removeListener("desktop-chase", listener);
+  },
 };
 
 contextBridge.exposeInMainWorld("fureverDesktop", desktopApi);

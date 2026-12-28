@@ -304,6 +304,8 @@ const en = {
   deskJoySteadyPet: "Got it. I'll stay calmly by your side.",
   deskJoySteadyFeed: "Thank you. I'll finish every bite.",
   deskJoySteadyBall: "Ball secured. Ready when you are.",
+  deskChaseBall: "Got the ball!! That was an awesome throw!",
+  deskChaseTreat: "Yum!! Best treat ever!",
 } as const;
 
 

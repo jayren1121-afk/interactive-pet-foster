@@ -148,6 +148,7 @@ export default function WidgetApp() {
   const mindRef = useRef(mind);
   const nextAtRef = useRef(Date.now() + 600 + Math.random() * 1400);
   const nameInputRef = useRef<HTMLInputElement | null>(null);
+  const chaseBusyRef = useRef(false);
   mindRef.current = mind;
 
   const pet = rosterPet(summon?.petId ?? null, customPets, summon);
@@ -217,11 +218,40 @@ export default function WidgetApp() {
         setNameDraft(customName ?? "");
         return;
       }
-      if (command === "pet" || command === "feed" || command === "ball") interact(command);
+      if (command === "pet") interact("pet");
+      if (command === "feed" || command === "ball") startPlacement(command);
+    });
+    const stopChase = window.desktopPet?.onDesktopChase?.((payload) => {
+      if (payload.phase === "placing" || payload.phase === "waiting") {
+        chaseBusyRef.current = true;
+        setActionOpen(false);
+        setNamingOpen(false);
+        setProp(null);
+        setMind((current) => ({
+          ...current,
+          state: payload.phase === "waiting" ? "sit" : current.state,
+        }));
+        return;
+      }
+      if (payload.phase === "running") {
+        chaseBusyRef.current = true;
+        setMind((current) => ({
+          ...current,
+          state: "walk",
+          facing: payload.facing === -1 ? -1 : 1,
+        }));
+        return;
+      }
+      chaseBusyRef.current = false;
+      nextAtRef.current = Date.now() + nextWanderDelay(pet ?? undefined);
+      if (payload.phase === "arrived") {
+        celebrateChase(payload.mode === "treat" ? "feed" : "ball");
+      }
     });
     return () => {
       stopSummon?.();
       stopCommand?.();
+      stopChase?.();
     };
   }, [session, pet, customName]);
 
@@ -234,7 +264,7 @@ export default function WidgetApp() {
       const dt = Math.min(0.05, (now - last) / 1000);
       last = now;
       const stamp = Date.now();
-      if (!drag.current && stamp >= nextAtRef.current) {
+      if (!drag.current && !chaseBusyRef.current && stamp >= nextAtRef.current) {
         const action = pickWanderAction(pet);
         nextAtRef.current = stamp + nextWanderDelay(pet);
         setMind((current) => ({
@@ -244,7 +274,7 @@ export default function WidgetApp() {
         }));
       }
       const current = mindRef.current;
-      if (!drag.current && !moving && current.state === "walk" && window.desktopPet) {
+      if (!drag.current && !chaseBusyRef.current && !moving && current.state === "walk" && window.desktopPet) {
         moving = true;
         window.desktopPet.getPetWindowBounds().then((bounds) => {
           const step = current.facing * 90 * dt;
@@ -282,6 +312,40 @@ export default function WidgetApp() {
 
   function speak(line: string) {
     setBubble(withName(shownName || petName(pet!), line));
+  }
+
+  function startPlacement(kind: "feed" | "ball") {
+    if (!pet) return;
+    setActionOpen(false);
+    setNamingOpen(false);
+    if (!window.desktopPet?.startDesktopTargetPlacement) {
+      interact(kind);
+      return;
+    }
+    chaseBusyRef.current = true;
+    window.desktopPet.startDesktopTargetPlacement(kind === "feed" ? "treat" : "ball", {
+      personality: personalityOf(pet),
+      warmed: shyWarmedUp(session),
+    });
+  }
+
+  function celebrateChase(kind: "feed" | "ball") {
+    if (!pet) return;
+    const result = applyInteraction(mindRef.current, kind === "ball" ? "play" : kind);
+    setMind({ ...result.mind, state: "happy" });
+    nextAtRef.current = Date.now() + 1800;
+    const live = session ?? newSession(pet.id);
+    const next: FosterSession = {
+      ...live,
+      feeds: live.feeds + (kind === "feed" ? 1 : 0),
+      plays: live.plays + (kind === "ball" ? 1 : 0),
+      trust: Math.min(100, live.trust + (kind === "feed" ? 4 : 2)),
+      hunger: kind === "feed" ? Math.max(0, live.hunger - 22) : live.hunger,
+    };
+    persistSession(next);
+    recordTraitInteraction(pet.traits);
+    speak(t(kind === "feed" ? "deskChaseTreat" : "deskChaseBall"));
+    if (atMilestone(next)) setDay5Open(true);
   }
 
   function interact(kind: DeskAction) {
@@ -422,8 +486,8 @@ export default function WidgetApp() {
       {actionOpen && customName && (
         <div className="desktop-action-box" data-testid="desktop-action-box">
           <button type="button" data-testid="desktop-act-pet" onClick={() => interact("pet")}>{t("petPat")}</button>
-          <button type="button" data-testid="desktop-act-feed" onClick={() => interact("feed")}>{t("feed")}</button>
-          <button type="button" data-testid="desktop-act-ball" onClick={() => interact("ball")}>{t("throwBall")}</button>
+          <button type="button" data-testid="desktop-act-feed" onClick={() => startPlacement("feed")}>{t("feed")}</button>
+          <button type="button" data-testid="desktop-act-ball" onClick={() => startPlacement("ball")}>{t("throwBall")}</button>
           <button
             type="button"
             className="desktop-rename"

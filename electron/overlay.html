@@ -1,0 +1,130 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <title>Interactive Pet</title>
+    <style>
+      html, body {
+        margin: 0;
+        width: 100%;
+        height: 100%;
+        overflow: hidden;
+        background: transparent;
+        cursor: none;
+        user-select: none;
+      }
+      .hint {
+        position: fixed;
+        top: 18px;
+        left: 50%;
+        transform: translateX(-50%);
+        padding: 8px 14px;
+        border-radius: 999px;
+        background: rgba(255, 250, 242, 0.94);
+        border: 2px solid #3c3028;
+        color: #3c3028;
+        font: 800 13px/1.3 Nunito, "Segoe UI", sans-serif;
+        box-shadow: 0 8px 18px rgba(60, 40, 20, 0.16);
+        pointer-events: none;
+        white-space: nowrap;
+      }
+      .prop {
+        position: fixed;
+        width: 36px;
+        height: 36px;
+        margin-left: -18px;
+        margin-top: -18px;
+        pointer-events: none;
+        filter: drop-shadow(0 2px 1px rgba(48, 30, 16, 0.28));
+      }
+      .prop.dropped .art {
+        animation: ballbounce 0.42s ease;
+      }
+      .shadow {
+        position: absolute;
+        left: 6px;
+        right: 6px;
+        bottom: -3px;
+        height: 8px;
+        border-radius: 50%;
+        background: radial-gradient(ellipse at center, rgba(48, 30, 16, 0.34) 0%, transparent 74%);
+      }
+      svg { width: 36px; height: 36px; display: block; position: relative; z-index: 1; }
+      @keyframes ballbounce {
+        0% { transform: translateY(-28px); }
+        55% { transform: translateY(0); }
+        75% { transform: translateY(-10px); }
+        100% { transform: translateY(0); }
+      }
+    </style>
+  </head>
+  <body>
+    <div class="hint" id="hint"></div>
+    <div class="prop" id="prop">
+      <span class="shadow"></span>
+      <div class="art" id="art"></div>
+    </div>
+    <script>
+      const mode = new URLSearchParams(location.search).get("mode") === "treat" ? "treat" : "ball";
+      const hint = document.getElementById("hint");
+      const prop = document.getElementById("prop");
+      const art = document.getElementById("art");
+      hint.textContent = mode === "treat"
+        ? "Click anywhere on screen to place the treat (Esc or right-click to cancel)"
+        : "Click anywhere on screen to drop the ball (Esc or right-click to cancel)";
+      art.innerHTML = mode === "treat"
+        ? `<svg viewBox="0 0 36 36" aria-hidden="true">
+            <ellipse cx="18" cy="9" rx="11" ry="4.2" fill="#f3d7a4" stroke="#b9782d" stroke-width="1.6"/>
+            <path d="M7 9.2v15.2c0 2.6 4.9 4.6 11 4.6s11-2 11-4.6V9.2" fill="#e8b15a" stroke="#b9782d" stroke-width="1.6"/>
+            <ellipse cx="18" cy="24.4" rx="11" ry="4.2" fill="#f0c57a" stroke="#b9782d" stroke-width="1.6"/>
+            <rect x="10.5" y="13.2" width="15" height="9.2" rx="2" fill="#fff6e4" stroke="#c4653d" stroke-width="1.2"/>
+            <circle cx="15.2" cy="17.6" r="1.5" fill="#c4653d"/>
+            <circle cx="20.8" cy="17.6" r="1.5" fill="#c4653d"/>
+            <path d="M16.2 20.4c1.2 1.1 2.4 1.1 3.6 0" fill="none" stroke="#c4653d" stroke-width="1.2" stroke-linecap="round"/>
+          </svg>`
+        : `<svg viewBox="0 0 32 32" aria-hidden="true">
+            <circle cx="16" cy="16" r="13" fill="#f4d35e" stroke="#c48a1a" stroke-width="2"/>
+            <path d="M8 10c4 3 4 9 0 12" fill="none" stroke="#fff8dc" stroke-width="2"/>
+            <path d="M24 10c-4 3-4 9 0 12" fill="none" stroke="#fff8dc" stroke-width="2"/>
+            <circle cx="12" cy="12" r="2.2" fill="#fff6c8"/>
+          </svg>`;
+
+      let dropped = false;
+      function place(x, y) {
+        prop.style.left = `${x}px`;
+        prop.style.top = `${y}px`;
+      }
+      window.addEventListener("pointermove", (event) => {
+        if (!dropped) place(event.clientX, event.clientY);
+      });
+      window.addEventListener("pointerdown", (event) => {
+        if (dropped) return;
+        if (event.button === 2) {
+          event.preventDefault();
+          window.desktopOverlay.cancel();
+          return;
+        }
+        if (event.button !== 0) return;
+        dropped = true;
+        hint.hidden = true;
+        place(event.clientX, event.clientY);
+        prop.classList.add("dropped");
+        window.desktopOverlay.drop(event.screenX, event.screenY);
+      });
+      window.addEventListener("contextmenu", (event) => {
+        event.preventDefault();
+        if (!dropped) window.desktopOverlay.cancel();
+      });
+      window.addEventListener("keydown", (event) => {
+        if (event.key === "Escape") window.desktopOverlay.cancel();
+      });
+      window.desktopOverlay.onDropped((payload) => {
+        dropped = true;
+        hint.hidden = true;
+        document.body.style.cursor = "default";
+        place(payload.x, payload.y);
+        prop.classList.add("dropped");
+      });
+    </script>
+  </body>
+</html>

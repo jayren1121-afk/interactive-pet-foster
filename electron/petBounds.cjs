@@ -1,6 +1,12 @@
 const WIN_W = 380;
 const WIN_H = 460;
 const MARGIN = 12;
+const PET_SPRITE_SIZE = 108;
+const PET_BOTTOM_INSET = 36;
+const PET_ANCHOR_X = WIN_W / 2;
+const PET_ANCHOR_Y = WIN_H - PET_BOTTOM_INSET - PET_SPRITE_SIZE / 2;
+const CATCH_RADIUS_PX = 14;
+const CHASE_TIMEOUT_MS = 6000;
 
 function workAreaLimits(workArea, winW = WIN_W, winH = WIN_H) {
   const minX = workArea.x + MARGIN;
@@ -52,13 +58,71 @@ function bottomCenterPosition(workArea, winW = WIN_W, winH = WIN_H) {
   );
 }
 
+function clampScreenTarget(screenX, screenY, workArea) {
+  const minX = workArea.x;
+  const maxX = workArea.x + workArea.width;
+  const minY = workArea.y;
+  const maxY = workArea.y + workArea.height;
+  return {
+    x: Math.round(Math.max(minX, Math.min(maxX, Number(screenX) || 0))),
+    y: Math.round(Math.max(minY, Math.min(maxY, Number(screenY) || 0))),
+  };
+}
+
+function petSpriteCenter(winX, winY) {
+  return {
+    x: Math.round(Number(winX) + PET_ANCHOR_X),
+    y: Math.round(Number(winY) + PET_ANCHOR_Y),
+  };
+}
+
+function petWindowTargetForScreenPoint(screenX, screenY, workArea, winW = WIN_W, winH = WIN_H) {
+  const target = clampScreenTarget(screenX, screenY, workArea);
+  const windowPos = clampPetPosition(target.x - PET_ANCHOR_X, target.y - PET_ANCHOR_Y, workArea, winW, winH);
+  const sprite = petSpriteCenter(windowPos.x, windowPos.y);
+  const distance = Math.hypot(sprite.x - target.x, sprite.y - target.y);
+  return {
+    targetX: target.x,
+    targetY: target.y,
+    x: windowPos.x,
+    y: windowPos.y,
+    width: windowPos.width,
+    height: windowPos.height,
+    spriteX: sprite.x,
+    spriteY: sprite.y,
+    distance,
+    reachable: distance <= CATCH_RADIUS_PX,
+    hitLeft: windowPos.hitLeft,
+    hitRight: windowPos.hitRight,
+    hitTop: windowPos.hitTop,
+    hitBottom: windowPos.hitBottom,
+  };
+}
+
+function desktopChaseSpeed(personality, warmed) {
+  if (personality === "playful") return 700;
+  if (personality === "quiet") return 400;
+  if (personality === "shy") return warmed ? 520 : 460;
+  if (personality === "cuddly" || personality === "gentle") return 440;
+  return 480;
+}
+
 module.exports = {
   WIN_W,
   WIN_H,
   MARGIN,
+  PET_SPRITE_SIZE,
+  PET_ANCHOR_X,
+  PET_ANCHOR_Y,
+  CATCH_RADIUS_PX,
+  CHASE_TIMEOUT_MS,
   workAreaLimits,
   clampPetPosition,
   bounceFacing,
   stepPetWalk,
   bottomCenterPosition,
+  clampScreenTarget,
+  petSpriteCenter,
+  petWindowTargetForScreenPoint,
+  desktopChaseSpeed,
 };

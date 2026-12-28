@@ -2,10 +2,17 @@ const assert = require("assert");
 const {
   WIN_W,
   WIN_H,
+  PET_ANCHOR_X,
+  PET_ANCHOR_Y,
+  CATCH_RADIUS_PX,
   workAreaLimits,
   clampPetPosition,
   stepPetWalk,
   bottomCenterPosition,
+  clampScreenTarget,
+  petSpriteCenter,
+  petWindowTargetForScreenPoint,
+  desktopChaseSpeed,
 } = require("./petBounds.cjs");
 
 function assertInside(pos, workArea) {
@@ -73,4 +80,64 @@ for (const display of displays) {
   assert.strictEqual(spawned.y, limits.maxY);
 }
 
+function assertTargetWindow(screenX, screenY, workArea) {
+  const placed = petWindowTargetForScreenPoint(screenX, screenY, workArea);
+  const limits = workAreaLimits(workArea);
+  assert.ok(placed.x >= limits.minX, `target window x ${placed.x} < minX ${limits.minX}`);
+  assert.ok(placed.x <= limits.maxX, `target window x ${placed.x} > maxX ${limits.maxX}`);
+  assert.ok(placed.y >= limits.minY, `target window y ${placed.y} < minY ${limits.minY}`);
+  assert.ok(placed.y <= limits.maxY, `target window y ${placed.y} > maxY ${limits.maxY}`);
+  assert.strictEqual(placed.width, WIN_W);
+  assert.strictEqual(placed.height, WIN_H);
+  assert.ok(placed.targetX >= workArea.x && placed.targetX <= workArea.x + workArea.width);
+  assert.ok(placed.targetY >= workArea.y && placed.targetY <= workArea.y + workArea.height);
+  const sprite = petSpriteCenter(placed.x, placed.y);
+  assert.strictEqual(sprite.x, placed.spriteX);
+  assert.strictEqual(sprite.y, placed.spriteY);
+  return placed;
+}
+
+const targetDisplays = [
+  { name: "1920x1080", workArea: { x: 0, y: 0, width: 1920, height: 1080 } },
+  { name: "150dpi-1280x720", workArea: { x: 0, y: 0, width: 1280, height: 720 } },
+  { name: "125dpi-1536x864", workArea: { x: 0, y: 0, width: 1536, height: 864 } },
+  { name: "offset-secondary", workArea: { x: 1920, y: 40, width: 1280, height: 720 } },
+];
+
+for (const display of targetDisplays) {
+  const { workArea } = display;
+  const clicks = [
+    { name: "top-left", x: workArea.x - 40, y: workArea.y - 30 },
+    { name: "bottom-right", x: workArea.x + workArea.width + 50, y: workArea.y + workArea.height + 40 },
+    { name: "center", x: workArea.x + Math.round(workArea.width / 2), y: workArea.y + Math.round(workArea.height / 2) },
+  ];
+  for (const click of clicks) {
+    const placed = assertTargetWindow(click.x, click.y, workArea);
+    const clampedClick = clampScreenTarget(click.x, click.y, workArea);
+    assert.strictEqual(placed.targetX, clampedClick.x);
+    assert.strictEqual(placed.targetY, clampedClick.y);
+    const desiredX = placed.targetX - PET_ANCHOR_X;
+    const desiredY = placed.targetY - PET_ANCHOR_Y;
+    const expected = clampPetPosition(desiredX, desiredY, workArea);
+    assert.strictEqual(placed.x, expected.x, `${display.name} ${click.name} window x`);
+    assert.strictEqual(placed.y, expected.y, `${display.name} ${click.name} window y`);
+  }
+
+  const center = petWindowTargetForScreenPoint(
+    workArea.x + Math.round(workArea.width / 2),
+    workArea.y + Math.round(workArea.height * 0.72),
+    workArea,
+  );
+  assert.ok(center.reachable, `${display.name} lower-center click should be reachable`);
+  assert.ok(center.distance <= CATCH_RADIUS_PX);
+
+  const top = petWindowTargetForScreenPoint(workArea.x + 8, workArea.y + 8, workArea);
+  assert.ok(top.y === workAreaLimits(workArea).minY, `${display.name} top click clamps the pet window`);
+  assert.ok(top.distance >= center.distance);
+}
+
+assert.ok(desktopChaseSpeed("playful", true) > desktopChaseSpeed("quiet", true));
+assert.ok(desktopChaseSpeed("shy", true) > desktopChaseSpeed("quiet", true));
+
 console.log("pet bounds clamp and bounce checks passed");
+console.log("desktop target coordinate conversion and clamp checks passed");

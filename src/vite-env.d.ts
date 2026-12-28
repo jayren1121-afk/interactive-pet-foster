@@ -30,6 +30,15 @@ interface FureverDesktop {
   onDesktopPet: (callback: (payload: DesktopSummon) => void) => () => void;
   onDesktopHidden: (callback: () => void) => () => void;
   onPetCommand: (callback: (command: string) => void) => () => void;
+  startDesktopTargetPlacement: (
+    mode: "ball" | "treat",
+    extra?: { personality?: string; warmed?: boolean },
+  ) => void;
+  onDesktopChase: (callback: (payload: {
+    phase: "placing" | "waiting" | "running" | "arrived" | "cancelled";
+    mode?: "ball" | "treat";
+    facing?: 1 | -1;
+  }) => void) => () => void;
 }
 
 interface Window {
