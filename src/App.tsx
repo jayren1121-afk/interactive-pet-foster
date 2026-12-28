@@ -1,10 +1,11 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
 import CourtyardHome from "./components/CourtyardHome";
+import WebDesktopPet from "./components/WebDesktopPet";
 import WidgetApp from "./components/WidgetApp";
 import { petName } from "./data/display";
 import { SEED_ROSTER } from "./data/roster";
 import { htmlLang, t } from "./i18n";
-import { loadState, newSession, saveState } from "./storage";
+import { loadState, newSession, saveState, sessionForPet } from "./storage";
 import type { AdoptPrefs, FosterSession, ShelterPet } from "./types";
 
 const isWidget = new URLSearchParams(window.location.search).get("widget") === "1";
@@ -26,6 +27,16 @@ function CompanionApp() {
   const [stamps, setStamps] = useState<string[]>(initial.album.stamps);
 
   const roster = useMemo(() => [...SEED_ROSTER, ...customPets], [customPets]);
+  const webPet = useMemo(() => {
+    const activeId = focusedPetId
+      ?? adoptedPets.find((session) => !session.graduated)?.petId
+      ?? "sunny";
+    return roster.find((pet) => pet.id === activeId)
+      ?? roster.find((pet) => pet.id === "sunny")
+      ?? roster[0]
+      ?? null;
+  }, [adoptedPets, focusedPetId, roster]);
+  const webSession = webPet ? sessionForPet(adoptedPets, webPet.id) : null;
 
   useEffect(() => {
     saveState({
@@ -87,21 +98,26 @@ function CompanionApp() {
   }
 
   return (
-    <CourtyardHome
-      roster={roster}
-      adoptedPets={adoptedPets}
-      focusedPetId={focusedPetId}
-      desktopPetId={desktopPetId}
-      album={stamps}
-      prefs={prefs}
-      onSavePrefs={setPrefs}
-      onFoster={startFoster}
-      onFocusPet={setFocusedPetId}
-      onDesktopPet={assignDesktopPet}
-      onClearDesktopPet={() => assignDesktopPet(null)}
-      onSession={onSession}
-      onGraduate={(breedId) => setStamps((s) => (s.includes(breedId) ? s : [...s, breedId]))}
-      onReleasePet={releasePet}
-    />
+    <>
+      <CourtyardHome
+        roster={roster}
+        adoptedPets={adoptedPets}
+        focusedPetId={focusedPetId}
+        desktopPetId={desktopPetId}
+        album={stamps}
+        prefs={prefs}
+        onSavePrefs={setPrefs}
+        onFoster={startFoster}
+        onFocusPet={setFocusedPetId}
+        onDesktopPet={assignDesktopPet}
+        onClearDesktopPet={() => assignDesktopPet(null)}
+        onSession={onSession}
+        onGraduate={(breedId) => setStamps((s) => (s.includes(breedId) ? s : [...s, breedId]))}
+        onReleasePet={releasePet}
+      />
+      {webPet && (
+        <WebDesktopPet pet={webPet} session={webSession} onSession={onSession} />
+      )}
+    </>
   );
 }
