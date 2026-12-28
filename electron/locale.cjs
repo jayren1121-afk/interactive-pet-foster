@@ -5,6 +5,7 @@ const STRINGS = {
     appTitle: "Interactive Pet",
     trayTip: "Interactive Pet",
     openCompanion: "Open courtyard",
+    openWebCourtyard: "Open Web Courtyard",
     showPet: "Show desktop pet",
     parkPet: "Park pet in corner",
     centerPet: "Center Pet on Screen",

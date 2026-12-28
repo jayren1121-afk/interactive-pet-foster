@@ -1,4 +1,5 @@
-const { app, BrowserWindow, Tray, Menu, ipcMain, screen, nativeImage } = require("electron");
+const { app, BrowserWindow, Tray, Menu, ipcMain, screen, nativeImage, shell } = require("electron");
+const fs = require("fs");
 const path = require("path");
 const { t } = require("./locale.cjs");
 const {
@@ -10,6 +11,7 @@ const {
 } = require("./petBounds.cjs");
 
 const isDev = !app.isPackaged;
+const WEB_COURTYARD_URL = process.env.WEB_COURTYARD_URL || "https://furever-yard-9x4k2m.pages.dev";
 let companionWin = null;
 let petWin = null;
 let tray = null;
@@ -267,6 +269,7 @@ function buildTray() {
   tray.setContextMenu(
     Menu.buildFromTemplate([
       { label: t("openCompanion"), click: () => createCompanion() },
+      { label: t("openWebCourtyard"), click: () => openWebCourtyard() },
       {
         label: t("showPet"),
         click: () => {
@@ -290,6 +293,23 @@ function handleProtocolArgv(argv) {
   const summon = parseSummon(findProtocolUrl(argv));
   if (summon) summonPet(summon);
   return Boolean(summon);
+}
+
+function firstInstallFlagPath() {
+  return path.join(app.getPath("userData"), "first-install-web-opened.flag");
+}
+
+function openWebCourtyard() {
+  return shell.openExternal(WEB_COURTYARD_URL);
+}
+
+function maybeOpenWebCourtyardOnFirstLaunch() {
+  const flag = firstInstallFlagPath();
+  if (fs.existsSync(flag)) return false;
+  fs.mkdirSync(path.dirname(flag), { recursive: true });
+  fs.writeFileSync(flag, "1");
+  openWebCourtyard();
+  return true;
 }
 
 if (gotLock) {
@@ -319,7 +339,11 @@ if (gotLock) {
     });
 
     const launchedByProtocol = handleProtocolArgv(process.argv);
-    if (!launchedByProtocol) createCompanion();
+    if (!launchedByProtocol) {
+      const firstLaunch = maybeOpenWebCourtyardOnFirstLaunch();
+      if (firstLaunch) createPetWindow();
+      else createCompanion();
+    }
 
     ipcMain.handle("pet-move", (_e, payload) => {
       if (!petWin) return null;
