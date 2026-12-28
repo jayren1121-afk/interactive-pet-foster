@@ -3,7 +3,15 @@ import { courtyardImageUrl, type CourtyardStyle } from "../courtyard";
 import { breedSpriteSize } from "../data/breedScale";
 import { poseFor } from "../pet/behavior";
 import { spriteUrl } from "../pet/sprites";
-import { decideWander, startWander, stepWander, type WanderPose } from "../pet/wander";
+import {
+  decideWander,
+  reachedBall,
+  resumeWander,
+  startWander,
+  stepChase,
+  stepWander,
+  type WanderPose,
+} from "../pet/wander";
 import type { ShelterPet } from "../types";
 
 interface Critter extends WanderPose {
@@ -26,14 +34,31 @@ function makeCritters(pets: ShelterPet[]): Critter[] {
   }));
 }
 
-export default function CourtyardScene({ pets, style }: { pets: ShelterPet[]; style: CourtyardStyle }) {
+interface Props {
+  pets: ShelterPet[];
+  style: CourtyardStyle;
+  ball?: { x: number; y: number } | null;
+  chaserId?: string | null;
+  onCatch?: () => void;
+}
+
+export default function CourtyardScene({ pets, style, ball = null, chaserId = null, onCatch }: Props) {
   const [critters, setCritters] = useState<Critter[]>(() => makeCritters(pets));
-  const crittersRef = useRef(critters);
-  crittersRef.current = critters;
+  const ballRef = useRef(ball);
+  const chaserRef = useRef(chaserId);
+  const caughtRef = useRef(false);
+  const onCatchRef = useRef(onCatch);
+  ballRef.current = ball;
+  chaserRef.current = chaserId;
+  onCatchRef.current = onCatch;
 
   useEffect(() => {
     setCritters(makeCritters(pets));
   }, [pets]);
+
+  useEffect(() => {
+    caughtRef.current = false;
+  }, [ball?.x, ball?.y, chaserId]);
 
   useEffect(() => {
     if (!pets.length) return;
@@ -43,9 +68,24 @@ export default function CourtyardScene({ pets, style }: { pets: ShelterPet[]; st
       const dt = Math.min(0.05, (now - last) / 1000);
       last = now;
       const stamp = Date.now();
+      const liveBall = ballRef.current;
+      const chaser = chaserRef.current;
       setCritters((list) =>
         list.map((critter) => {
-          const decided = decideWander(critter, critter.pet, stamp);
+          if (liveBall && chaser === critter.pet.id) {
+            const moved = stepChase(critter, liveBall.x, liveBall.y, dt);
+            if (!caughtRef.current && reachedBall(moved, liveBall.x, liveBall.y)) {
+              caughtRef.current = true;
+              queueMicrotask(() => onCatchRef.current?.());
+              return { ...critter, ...moved, state: "happy", nextAt: stamp + 1200 };
+            }
+            return { ...critter, ...moved };
+          }
+          if (critter.state === "happy" && stamp < critter.nextAt) return critter;
+          const pose = !Number.isFinite(critter.nextAt)
+            ? { ...critter, ...resumeWander(critter, critter.x, critter.y) }
+            : critter;
+          const decided = decideWander(pose, pose.pet, stamp);
           const moved = stepWander(decided, dt);
           return { ...critter, ...moved };
         }),

@@ -16,10 +16,13 @@ import {
   type BehaviorMind,
 } from "../pet/behavior";
 import {
+  clampBallSpot,
   decideWander,
   pauseWander,
+  reachedBall,
   resumeWander,
   startWander,
+  stepChase,
   stepWander,
   type WanderPose,
 } from "../pet/wander";
@@ -31,6 +34,7 @@ import CourtyardScene from "./CourtyardScene";
 import DesktopInstallModal from "./DesktopInstallModal";
 import FarewellModal from "./FarewellModal";
 import PixelPet from "./PixelPet";
+import { CatchSparkle, GroundBall, HeldBall } from "./ThrowBall";
 
 interface LivePet {
   mind: BehaviorMind;
@@ -86,14 +90,26 @@ export default function CourtyardHome({
   const [theme, setTheme] = useState<CourtyardStyle>(loadCourtyardStyle);
   const [toast, setToast] = useState<string | null>(null);
   const [installPetName, setInstallPetName] = useState<string | null>(null);
+  const [throwMode, setThrowMode] = useState(false);
+  const [heldBall, setHeldBall] = useState<{ x: number; y: number } | null>(null);
+  const [groundBall, setGroundBall] = useState<{ x: number; y: number } | null>(null);
+  const [ballBounce, setBallBounce] = useState(false);
+  const [sparkle, setSparkle] = useState<{ x: number; y: number } | null>(null);
   const adoptedRef = useRef(adoptedPets);
   const liveRef = useRef(live);
   const fastRef = useRef(fast);
   const focusedRef = useRef(focusedPetId);
+  const throwModeRef = useRef(throwMode);
+  const groundBallRef = useRef(groundBall);
+  const yardRef = useRef<HTMLDivElement | null>(null);
+  const catchingRef = useRef(false);
+  const pointerRef = useRef<{ x: number; y: number } | null>(null);
   adoptedRef.current = adoptedPets;
   liveRef.current = live;
   fastRef.current = fast;
   focusedRef.current = focusedPetId;
+  throwModeRef.current = throwMode;
+  groundBallRef.current = groundBall;
 
   const adoptedIds = useMemo(() => adoptedPets.map((session) => session.petId), [adoptedPets]);
   const previewPets = useMemo(
@@ -147,8 +163,18 @@ export default function CourtyardHome({
           if (!pet || !entry) return;
           const hideDesktop = Boolean(desktopBridge() && desktopPetId === session.petId);
           if (hideDesktop || entry.wander.dragging) return;
-          const decided = decideWander(entry.wander, pet, stamp);
-          const moved = stepWander(decided, dt);
+          const ball = groundBallRef.current;
+          const chasing = Boolean(ball && focusedRef.current === session.petId);
+          const pose = !chasing && !Number.isFinite(entry.wander.nextAt)
+            ? resumeWander(entry.wander, entry.wander.x, entry.wander.y)
+            : entry.wander;
+          const moved = chasing && ball
+            ? stepChase(pose, ball.x, ball.y, dt)
+            : stepWander(decideWander(pose, pet, stamp), dt);
+          if (chasing && ball && !catchingRef.current && reachedBall(moved, ball.x, ball.y)) {
+            catchingRef.current = true;
+            queueMicrotask(() => catchBall(session.petId, ball));
+          }
           if (
             moved.x === entry.wander.x &&
             moved.y === entry.wander.y &&
@@ -227,6 +253,15 @@ export default function CourtyardHome({
     return () => window.clearTimeout(id);
   }, [toast]);
 
+  useEffect(() => {
+    if (!throwMode) return;
+    const onKey = (event: KeyboardEvent) => {
+      if (event.key === "Escape") exitThrowMode();
+    };
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, [throwMode]);
+
   const name = focusedPet ? petName(focusedPet) : "";
   const tummy = focusedSession ? Math.max(0, 100 - focusedSession.hunger) : 0;
   const active = Boolean(focusedPet && focusedSession && !focusedSession.graduated);
@@ -267,12 +302,97 @@ export default function CourtyardHome({
   }
 
   function handlePetClick(petId: string) {
+    if (throwModeRef.current) return;
     if (focusedPetId !== petId) {
       onFocusPet(petId);
       setFast(false);
       return;
     }
     interact("pet");
+  }
+
+  function chaserId(): string | null {
+    if (focusedPetId && adoptedPets.some((session) => session.petId === focusedPetId)) return focusedPetId;
+    if (adoptedPets[0]) return adoptedPets[0].petId;
+    return previewPets[0]?.id ?? null;
+  }
+
+  function exitThrowMode() {
+    setThrowMode(false);
+    setHeldBall(null);
+    setGroundBall(null);
+    setBallBounce(false);
+    catchingRef.current = false;
+  }
+
+  function toggleThrowMode() {
+    if (throwMode) {
+      exitThrowMode();
+      return;
+    }
+    const nextChaser = chaserId();
+    if (nextChaser && adoptedPets.some((session) => session.petId === nextChaser)) {
+      onFocusPet(nextChaser);
+    }
+    setThrowMode(true);
+  }
+
+  function placeBall(clientX: number, clientY: number) {
+    const yard = yardRef.current;
+    if (!yard || !throwModeRef.current) return;
+    const rect = yard.getBoundingClientRect();
+    const rawX = ((clientX - rect.left) / rect.width) * 100;
+    const rawY = ((rect.bottom - clientY) / rect.height) * 100;
+    const spot = clampBallSpot(rawX, rawY);
+    catchingRef.current = false;
+    setGroundBall(spot);
+    setHeldBall(null);
+    setBallBounce(true);
+    window.setTimeout(() => setBallBounce(false), 420);
+    const petId = focusedRef.current ?? chaserId();
+    if (petId && liveRef.current[petId]) {
+      patchLive(petId, (entry) => {
+        const wander = {
+          ...entry.wander,
+          state: "walk" as const,
+          facing: (spot.x >= entry.wander.x ? 1 : -1) as 1 | -1,
+          targetX: spot.x,
+          targetY: spot.y,
+          nextAt: Number.POSITIVE_INFINITY,
+          dragging: false,
+        };
+        return { wander, mind: syncMind(entry.mind, wander) };
+      });
+    }
+  }
+
+  function catchBall(petId: string, ball: { x: number; y: number }) {
+    if (!groundBallRef.current) return;
+    groundBallRef.current = null;
+    setGroundBall(null);
+    setSparkle(ball);
+    window.setTimeout(() => setSparkle(null), 800);
+    if (throwModeRef.current && pointerRef.current) setHeldBall(pointerRef.current);
+    patchLive(petId, (entry) => {
+      const wander = {
+        ...entry.wander,
+        state: "happy" as const,
+        nextAt: Date.now() + 1100,
+        targetX: entry.wander.x,
+        targetY: entry.wander.y,
+      };
+      return { wander, mind: { ...syncMind(entry.mind, wander), bubble: null } };
+    });
+    const session = sessionForPet(adoptedRef.current, petId);
+    if (session && !session.graduated) {
+      onSession({
+        ...session,
+        plays: session.plays + 1,
+        trust: Math.min(100, session.trust + 2),
+        energy: Math.max(8, session.energy - 2),
+      });
+    }
+    catchingRef.current = false;
   }
 
   function handleExtend() {
@@ -353,10 +473,31 @@ export default function CourtyardHome({
       </header>
 
       <div
-        className="yard"
+        className={`yard ${throwMode ? "throwing" : ""}`}
         data-testid="courtyard"
+        ref={yardRef}
+        onPointerMove={(event) => {
+          pointerRef.current = { x: event.clientX, y: event.clientY };
+          if (!throwMode || groundBall) return;
+          setHeldBall({ x: event.clientX, y: event.clientY });
+        }}
+        onPointerLeave={() => setHeldBall(null)}
+        onPointerDown={(event) => {
+          if (!throwMode || event.button !== 0) return;
+          if ((event.target as HTMLElement).closest(".theme-switcher")) return;
+          event.preventDefault();
+          placeBall(event.clientX, event.clientY);
+        }}
       >
-        <CourtyardScene pets={previewPets} style={theme} />
+        <CourtyardScene
+          pets={previewPets}
+          style={theme}
+          ball={groundBall}
+          chaserId={!adoptedPets.length ? previewPets[0]?.id ?? null : null}
+          onCatch={() => {
+            if (groundBallRef.current) catchBall(previewPets[0]?.id ?? "", groundBallRef.current);
+          }}
+        />
         <div className="theme-switcher" data-testid="theme-switcher" role="group" aria-label={t("themeSwitcher")}>
           {COURTYARD_STYLES.map((id) => (
             <button
@@ -415,8 +556,11 @@ export default function CourtyardHome({
           );
         })}
         {!adoptedPets.length && <p className="yard-empty">{t("emptyYard")}</p>}
+        {groundBall && <GroundBall x={groundBall.x} y={groundBall.y} bouncing={ballBounce} />}
+        {sparkle && <CatchSparkle x={sparkle.x} y={sparkle.y} />}
         {toast && <p className="yard-toast" data-testid="desktop-toast">{toast}</p>}
       </div>
+      {throwMode && heldBall && !groundBall && <HeldBall x={heldBall.x} y={heldBall.y} />}
 
       <footer className="yard-hud">
         {adoptedPets.length > 0 && (
@@ -461,6 +605,14 @@ export default function CourtyardHome({
               <button className="ghost" onClick={() => interact("feed")}>{t("feed")}</button>
               <button className="ghost" onClick={() => interact("play")}>{t("play")}</button>
               <button
+                className={throwMode ? "primary throw-active" : "ghost"}
+                data-testid="btn-throw-ball"
+                aria-pressed={throwMode}
+                onClick={toggleThrowMode}
+              >
+                {throwMode ? t("stopThrowing") : t("throwBall")}
+              </button>
+              <button
                 className="ghost"
                 data-testid="btn-fast-forward"
                 onClick={() => setFast(true)}
@@ -486,6 +638,14 @@ export default function CourtyardHome({
           </>
         ) : (
           <div className="controls">
+            <button
+              className={throwMode ? "primary throw-active" : "ghost"}
+              data-testid="btn-throw-ball"
+              aria-pressed={throwMode}
+              onClick={toggleThrowMode}
+            >
+              {throwMode ? t("stopThrowing") : t("throwBall")}
+            </button>
             <button className="ghost" data-testid="btn-album" onClick={() => setShowAlbum(true)}>{t("albumOpen")}</button>
           </div>
         )}

@@ -2,6 +2,51 @@ import type { PetState, ShelterPet } from "../types";
 
 export const WALK_ZONE = { minX: 10, maxX: 88, minY: 6, maxY: 22 };
 export const WALK_SPEED = 11;
+export const CHASE_SPEED = 28;
+export const CATCH_RADIUS = 5.2;
+
+export function clampBallSpot(x: number, y: number): { x: number; y: number } {
+  return {
+    x: Math.max(WALK_ZONE.minX, Math.min(WALK_ZONE.maxX, x)),
+    y: Math.max(WALK_ZONE.minY, Math.min(WALK_ZONE.maxY, y)),
+  };
+}
+
+export function stepChase(pose: WanderPose, ballX: number, ballY: number, dt: number): WanderPose {
+  const dx = ballX - pose.x;
+  const dy = ballY - pose.y;
+  const dist = Math.hypot(dx, dy);
+  const facing: 1 | -1 = dx === 0 ? pose.facing : dx > 0 ? 1 : -1;
+  const step = CHASE_SPEED * dt;
+  if (dist <= Math.max(step, 0.4)) {
+    return {
+      ...pose,
+      state: "walk",
+      facing,
+      x: ballX,
+      y: ballY,
+      targetX: ballX,
+      targetY: ballY,
+      nextAt: Number.POSITIVE_INFINITY,
+      dragging: false,
+    };
+  }
+  return {
+    ...pose,
+    state: "walk",
+    facing,
+    x: pose.x + (dx / dist) * step,
+    y: pose.y + (dy / dist) * step,
+    targetX: ballX,
+    targetY: ballY,
+    nextAt: Number.POSITIVE_INFINITY,
+    dragging: false,
+  };
+}
+
+export function reachedBall(pose: WanderPose, ballX: number, ballY: number): boolean {
+  return Math.hypot(ballX - pose.x, ballY - pose.y) <= CATCH_RADIUS;
+}
 
 export type WanderAction = "walk" | "sit" | "happy" | "sleep";
 
