@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
 import CourtyardHome from "./components/CourtyardHome";
 import WidgetApp from "./components/WidgetApp";
+import { petName } from "./data/display";
 import { SEED_ROSTER } from "./data/roster";
 import { htmlLang, t } from "./i18n";
 import { loadState, newSession, saveState } from "./storage";
@@ -40,6 +41,19 @@ function CompanionApp() {
     document.title = `${t("brand")} ${t("brandSub")}`;
   }, [prefs, customPets, adoptedPets, focusedPetId, desktopPetId, stamps, initial.quiz]);
 
+  useEffect(() => {
+    const api = window.desktopPet ?? window.fureverDesktop;
+    if (!api) return;
+    const stopSummon = api.onDesktopPet((payload) => {
+      if (payload?.petId) setDesktopPetId(payload.petId);
+    });
+    const stopHidden = api.onDesktopHidden(() => setDesktopPetId(null));
+    return () => {
+      stopSummon();
+      stopHidden();
+    };
+  }, []);
+
   const onSession = useCallback((next: FosterSession) => {
     setAdoptedPets((list) => list.map((session) => (session.petId === next.petId ? next : session)));
   }, []);
@@ -60,7 +74,13 @@ function CompanionApp() {
 
   function assignDesktopPet(petId: string | null) {
     setDesktopPetId(petId);
-    if (petId) (window.desktopPet ?? window.fureverDesktop)?.setDesktopPet(petId);
+    const api = window.desktopPet ?? window.fureverDesktop;
+    if (!petId) {
+      api?.hidePet();
+      return;
+    }
+    const pet = roster.find((item) => item.id === petId);
+    api?.setDesktopPet(petId, pet ? { name: petName(pet), breedId: pet.breedId } : undefined);
   }
 
   return (

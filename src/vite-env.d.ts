@@ -1,5 +1,11 @@
 /// <reference types="vite/client" />
 
+interface DesktopSummon {
+  petId: string;
+  name?: string;
+  breedId?: string;
+}
+
 interface FureverDesktop {
   isDesktop: boolean;
   movePetWindow: (x: number, y: number) => void;
@@ -8,16 +14,16 @@ interface FureverDesktop {
   openCompanion: () => void;
   parkPet: () => void;
   setIgnoreMouse: (ignore: boolean) => void;
-  setDesktopPet: (petId: string) => void;
-}
-
-interface DocumentPictureInPicture {
-  requestWindow(options?: { width?: number; height?: number }): Promise<Window>;
-  readonly window: Window | null;
+  setDesktopPet: (petId: string, extra?: { name?: string; breedId?: string }) => void;
+  hidePet: () => void;
+  quitApp: () => void;
+  showPetMenu: () => void;
+  onDesktopPet: (callback: (payload: DesktopSummon) => void) => () => void;
+  onDesktopHidden: (callback: () => void) => () => void;
+  onPetCommand: (callback: (command: string) => void) => () => void;
 }
 
 interface Window {
   fureverDesktop?: FureverDesktop;
   desktopPet?: FureverDesktop;
-  documentPictureInPicture?: DocumentPictureInPicture;
 }

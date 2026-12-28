@@ -251,6 +251,7 @@ const en = {
   desktopAssigned: "“{name}” is now the desktop-window pet (1 pet max in the desktop app).",
   desktopSwapped: "Switched the desktop mini window to “{name}” (1 pet max).",
   desktopUnsupported: "This browser cannot open a floating web mini window. Use Chrome / Edge, or the Windows desktop app, to let the pet hop outside the page!",
+  desktopWake: "Waking the transparent desktop pet… If it has not been opened yet, run FurEver.exe once (1 pet max on the desktop).",
   returnToYard: "Return to courtyard",
 } as const;
 
@@ -502,6 +503,7 @@ const zh: { [K in keyof typeof en]: string } = {
   desktopAssigned: "已指定「{name}」為桌面視窗毛孩（桌面版一次限放 1 隻）",
   desktopSwapped: "已將桌面小視窗切換為「{name}」（一次限放 1 隻）",
   desktopUnsupported: "你的瀏覽器不支援網頁浮動小視窗；使用 Chrome / Edge 或 Windows 桌面版即可讓毛孩跳出視窗外！",
+  desktopWake: "正在喚醒透明桌寵小程式… 若尚未開啟過，請先執行一次 FurEver.exe（桌面一次限放 1 隻）",
   returnToYard: "收回庭院",
 };
 

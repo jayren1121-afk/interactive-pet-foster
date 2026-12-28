@@ -1,59 +1,60 @@
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { courtyardImageUrl, type CourtyardStyle } from "../courtyard";
 import { breedSpriteSize } from "../data/breedScale";
+import { poseFor } from "../pet/behavior";
 import { spriteUrl } from "../pet/sprites";
-import type { Pose, ShelterPet } from "../types";
+import { decideWander, startWander, stepWander, type WanderPose } from "../pet/wander";
+import type { ShelterPet } from "../types";
 
-interface Critter {
+interface Critter extends WanderPose {
   pet: ShelterPet;
-  x: number;
-  y: number;
-  facing: 1 | -1;
-  pose: Pose;
 }
 
-const START: Array<Pick<Critter, "x" | "y" | "facing" | "pose">> = [
-  { x: 12, y: 8, facing: 1, pose: "sit" },
-  { x: 26, y: 11, facing: -1, pose: "walk" },
-  { x: 44, y: 7, facing: 1, pose: "sleep" },
-  { x: 60, y: 10, facing: -1, pose: "sit" },
-  { x: 76, y: 8, facing: 1, pose: "walk" },
-  { x: 88, y: 12, facing: -1, pose: "happy" },
+const START: Array<{ x: number; y: number }> = [
+  { x: 14, y: 8 },
+  { x: 28, y: 12 },
+  { x: 44, y: 7 },
+  { x: 60, y: 11 },
+  { x: 74, y: 9 },
+  { x: 86, y: 13 },
 ];
 
+function makeCritters(pets: ShelterPet[]): Critter[] {
+  return pets.slice(0, 6).map((pet, i) => ({
+    pet,
+    ...startWander(START[i].x, START[i].y, 300 + i * 280 + Math.random() * 900),
+  }));
+}
+
 export default function CourtyardScene({ pets, style }: { pets: ShelterPet[]; style: CourtyardStyle }) {
-  const [critters, setCritters] = useState<Critter[]>(() =>
-    pets.slice(0, 6).map((pet, i) => ({ pet, ...START[i] })),
-  );
+  const [critters, setCritters] = useState<Critter[]>(() => makeCritters(pets));
+  const crittersRef = useRef(critters);
+  crittersRef.current = critters;
 
   useEffect(() => {
-    setCritters(pets.slice(0, 6).map((pet, i) => ({ pet, ...START[i] })));
+    setCritters(makeCritters(pets));
   }, [pets]);
 
   useEffect(() => {
-    const id = window.setInterval(() => {
+    if (!pets.length) return;
+    let frame = 0;
+    let last = performance.now();
+    const tick = (now: number) => {
+      const dt = Math.min(0.05, (now - last) / 1000);
+      last = now;
+      const stamp = Date.now();
       setCritters((list) =>
-        list.map((c) => {
-          const roll = Math.random();
-          if (roll < 0.28) {
-            const facing: 1 | -1 = Math.random() < 0.5 ? 1 : -1;
-            return {
-              ...c,
-              facing,
-              pose: "walk",
-              x: Math.max(8, Math.min(90, c.x + facing * (4 + Math.random() * 6))),
-              y: Math.max(5, Math.min(22, c.y + (Math.random() * 3 - 1.5))),
-            };
-          }
-          if (roll < 0.48) return { ...c, pose: "sleep" };
-          if (roll < 0.68) return { ...c, pose: "sit" };
-          if (roll < 0.82) return { ...c, pose: "happy" };
-          return c;
+        list.map((critter) => {
+          const decided = decideWander(critter, critter.pet, stamp);
+          const moved = stepWander(decided, dt);
+          return { ...critter, ...moved };
         }),
       );
-    }, 2200);
-    return () => window.clearInterval(id);
-  }, []);
+      frame = window.requestAnimationFrame(tick);
+    };
+    frame = window.requestAnimationFrame(tick);
+    return () => window.cancelAnimationFrame(frame);
+  }, [pets.length]);
 
   return (
     <div className="yard-scene" aria-hidden="true">
@@ -66,10 +67,16 @@ export default function CourtyardScene({ pets, style }: { pets: ShelterPet[]; st
       />
       {critters.map((c) => {
         const size = breedSpriteSize(c.pet.breedId);
+        const pose = poseFor(c.state);
         return (
           <span
             key={c.pet.id}
-            className="yard-critter-wrap"
+            className={`yard-critter-wrap ${c.state === "walk" ? "walking" : ""}`}
+            data-testid={`preview-pet-${c.pet.id}`}
+            data-state={c.state}
+            data-facing={c.facing}
+            data-x={c.x.toFixed(2)}
+            data-y={c.y.toFixed(2)}
             style={{
               left: `calc(${c.x}% - ${size / 2}px)`,
               bottom: `${c.y}%`,
@@ -78,8 +85,8 @@ export default function CourtyardScene({ pets, style }: { pets: ShelterPet[]; st
             }}
           >
             <img
-              className={`pixel yard-critter ${c.pose === "walk" ? "bob" : ""} ${c.pose === "sleep" ? "sleeping" : ""}`}
-              src={spriteUrl(c.pet.breedId, c.pose)}
+              className={`pixel yard-critter ${c.state === "sleep" ? "sleeping" : ""}`}
+              src={spriteUrl(c.pet.breedId, pose)}
               alt=""
               style={{ width: size, height: size, transform: `scaleX(${c.facing})` }}
             />

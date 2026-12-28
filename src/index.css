@@ -28,6 +28,17 @@ body {
     radial-gradient(900px 400px at 100% 0%, #f7d9c8 0%, transparent 50%),
     var(--cream);
 }
+html.desktop-pet,
+html.desktop-pet body,
+html.desktop-pet #root,
+body.desktop-pet,
+body.desktop-pet #root {
+  background: transparent !important;
+  background-color: transparent !important;
+  background-image: none !important;
+  min-height: 100%;
+  overflow: hidden;
+}
 
 button, input, select, textarea { font-family: inherit; }
 button { cursor: pointer; }
@@ -183,6 +194,8 @@ img.pixel {
 }
 .pixel-pet img { width: 100%; height: 100%; pointer-events: none; }
 .pixel-pet.bob { animation: bob 1.6s ease-in-out infinite; }
+.pixel-pet.walking,
+.yard-critter-wrap.walking { animation: walkhop 0.36s ease-in-out infinite; }
 .pixel-pet.jump { animation: jump 0.55s ease; }
 .pixel-pet.sleeping { filter: saturate(0.9); }
 .pixel-pet.hide { opacity: 0.88; }
@@ -190,6 +203,10 @@ img.pixel {
 @keyframes bob {
   0%, 100% { transform: translateY(0); }
   50% { transform: translateY(-5px); }
+}
+@keyframes walkhop {
+  0%, 100% { transform: translateY(0); }
+  50% { transform: translateY(-7px); }
 }
 @keyframes jump {
   0% { transform: translateY(0); }
@@ -362,8 +379,10 @@ table.weights td, table.weights th { border-bottom: 1px solid var(--line); paddi
 .widget-root {
   width: 100vw;
   height: 100vh;
-  background: transparent;
+  background: transparent !important;
   overflow: hidden;
+  border: 0;
+  box-shadow: none;
 }
 .widget-root .stage {
   height: 100vh;
@@ -378,6 +397,37 @@ table.weights td, table.weights th { border-bottom: 1px solid var(--line); paddi
   top: 8px;
   display: flex;
   gap: 6px;
+}
+.desktop-pet-hit {
+  position: relative;
+  width: 100%;
+  height: 100%;
+  background: transparent;
+  cursor: grab;
+}
+.desktop-pet-hit:active { cursor: grabbing; }
+.desktop-pet-hit .pixel-pet {
+  bottom: 18px;
+}
+.desktop-pet-shadow {
+  position: absolute;
+  left: 50%;
+  bottom: 14px;
+  width: 78px;
+  height: 14px;
+  transform: translateX(-50%);
+  border-radius: 50%;
+  background: radial-gradient(ellipse at center, rgba(20, 12, 8, 0.38) 0%, rgba(20, 12, 8, 0.12) 55%, transparent 78%);
+  pointer-events: none;
+}
+.widget-bubble {
+  top: 8px;
+  left: 50%;
+  right: auto;
+  transform: translateX(-50%);
+  max-width: 220px;
+  font-size: 12px;
+  padding: 6px 8px;
 }
 
 .courtyard-app {
@@ -430,6 +480,7 @@ table.weights td, table.weights th { border-bottom: 1px solid var(--line); paddi
   position: absolute;
   z-index: 3;
   pointer-events: none;
+  transform-origin: bottom center;
 }
 .yard-critter-wrap::after,
 .yard .pixel-pet::before {
