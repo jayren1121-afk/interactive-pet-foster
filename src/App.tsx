@@ -59,6 +59,9 @@ function CompanionApp() {
   }, []);
 
   function startFoster(nextPet: ShelterPet) {
+    const already = adoptedPets.some((session) => session.petId === nextPet.id);
+    const full = adoptedPets.filter((session) => !session.graduated).length >= 5;
+    if (!already && full) return;
     setAdoptedPets((list) => (list.some((session) => session.petId === nextPet.id) ? list : [...list, newSession(nextPet.id)]));
     setFocusedPetId(nextPet.id);
   }

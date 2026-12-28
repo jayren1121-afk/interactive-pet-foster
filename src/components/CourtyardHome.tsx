@@ -57,6 +57,8 @@ interface Props {
   onReleasePet: (petId: string) => void;
 }
 
+const MAX_COURTYARD_PETS = 5;
+
 const START_SPOTS = [
   { x: 22, y: 9 },
   { x: 40, y: 12 },
@@ -111,18 +113,17 @@ export default function CourtyardHome({
 
   const adoptedIds = useMemo(() => adoptedPets.map((session) => session.petId), [adoptedPets]);
   const previewPets = useMemo(
-    () => (adoptedPets.length ? [] : roster.slice(0, 1)),
+    () => (adoptedPets.length ? [] : roster.slice(0, 3)),
     [adoptedPets.length, roster],
   );
   const courtyardPets = useMemo(() => {
     const hideDesktop = Boolean(desktopBridge() && desktopPetId);
-    const selected = adoptedPets.find((session) => session.petId === focusedPetId)
-      ?? adoptedPets.find((session) => !session.graduated);
-    if (!selected || selected.graduated) return [];
-    if (hideDesktop && selected.petId === desktopPetId) return [];
-    const pet = roster.find((item) => item.id === selected.petId);
-    return pet ? [pet] : [];
-  }, [adoptedPets, desktopPetId, focusedPetId, roster]);
+    return adoptedPets
+      .filter((session) => !session.graduated && !(hideDesktop && session.petId === desktopPetId))
+      .slice(0, MAX_COURTYARD_PETS)
+      .map((session) => roster.find((pet) => pet.id === session.petId))
+      .filter((pet): pet is ShelterPet => Boolean(pet));
+  }, [adoptedPets, desktopPetId, roster]);
 
   const focusedSession = sessionForPet(adoptedPets, focusedPetId);
   const focusedPet = focusedSession ? roster.find((pet) => pet.id === focusedSession.petId) ?? null : null;
@@ -596,23 +597,36 @@ export default function CourtyardHome({
       <footer className="yard-hud">
         {adoptedPets.length > 0 && (
           <div className="pet-chips" data-testid="pet-chips">
-            <span className="chip-label-inline">{t("yardPets", { n: adoptedPets.length })}</span>
+            <span className="chip-label-inline">{t("yardPets", { n: adoptedPets.length, max: MAX_COURTYARD_PETS })}</span>
             {adoptedPets.map((session) => {
               const pet = roster.find((item) => item.id === session.petId);
               if (!pet) return null;
               return (
-                <button
+                <span
                   key={pet.id}
-                  type="button"
-                  className={`chip ${focusedPetId === pet.id ? "picked" : ""}`}
-                  data-testid={`chip-${pet.id}`}
-                  onClick={() => {
-                    onFocusPet(pet.id);
-                    setFast(false);
-                  }}
+                  className={`chip pet-chip ${focusedPetId === pet.id ? "picked" : ""}`}
                 >
-                  {petName(pet)}
-                </button>
+                  <button
+                    type="button"
+                    className="chip-select"
+                    data-testid={`chip-${pet.id}`}
+                    onClick={() => {
+                      onFocusPet(pet.id);
+                      setFast(false);
+                    }}
+                  >
+                    {petName(pet)}
+                  </button>
+                  <button
+                    type="button"
+                    className="chip-remove"
+                    data-testid={`chip-remove-${pet.id}`}
+                    aria-label={t("removePet", { name: petName(pet) })}
+                    onClick={() => onReleasePet(pet.id)}
+                  >
+                    ×
+                  </button>
+                </span>
               );
             })}
           </div>
@@ -660,6 +674,7 @@ export default function CourtyardHome({
           roster={roster}
           saved={prefs}
           adoptedIds={adoptedIds}
+          courtyardFull={adoptedPets.filter((session) => !session.graduated).length >= MAX_COURTYARD_PETS}
           onSave={onSavePrefs}
           onAdopt={(next) => {
             onFoster(next);

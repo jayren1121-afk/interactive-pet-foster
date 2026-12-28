@@ -20,12 +20,13 @@ interface Props {
   roster: ShelterPet[];
   saved: AdoptPrefs | null;
   adoptedIds?: string[];
+  courtyardFull?: boolean;
   onSave: (prefs: AdoptPrefs) => void;
   onAdopt: (pet: ShelterPet) => void;
   onClose: () => void;
 }
 
-export default function AdoptPopup({ roster, saved, adoptedIds = [], onSave, onAdopt, onClose }: Props) {
+export default function AdoptPopup({ roster, saved, adoptedIds = [], courtyardFull = false, onSave, onAdopt, onClose }: Props) {
   const [species, setSpecies] = useState<SpeciesPref>(saved?.species ?? "either");
   const [personalities, setPersonalities] = useState<PersonalityChip[]>(saved?.personalities ?? []);
   const [rhythm, setRhythm] = useState<RhythmPref>(saved?.rhythm ?? "flex");
@@ -128,11 +129,13 @@ export default function AdoptPopup({ roster, saved, adoptedIds = [], onSave, onA
             <section className="adopt-section">
               <h3>{t("resultsSection")}</h3>
               <p className="lead">{t("aiResultsLead")}</p>
+              {courtyardFull && <p className="adopt-full-note" data-testid="yard-full-note">{t("yardFullNote")}</p>}
               <div className="rank-list">
                 {results.map((r, i) => {
                   const band = urgencyBand(r.urgency);
                   const tags = traitLabels(r.pet.traits).slice(0, 3);
                   const already = adoptedIds.includes(r.pet.id);
+                  const blocked = !already && courtyardFull;
                   return (
                     <article key={r.pet.id} className={`rank-card ${i === 0 ? "featured" : ""}`}>
                       <img className="pixel" src={spriteUrl(r.pet.breedId, "sit")} alt="" />
@@ -155,10 +158,10 @@ export default function AdoptPopup({ roster, saved, adoptedIds = [], onSave, onA
                         <button
                           className="primary"
                           data-testid={`start-foster-${r.pet.id}`}
-                          disabled={already}
+                          disabled={already || blocked}
                           onClick={() => onAdopt(r.pet)}
                         >
-                          {already ? t("alreadyInYard") : t("bringHome")}
+                          {already ? t("alreadyInYard") : blocked ? t("yardFull") : t("bringHome")}
                         </button>
                       </div>
                     </article>
