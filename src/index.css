@@ -991,6 +991,14 @@ table.weights td, table.weights th { border-bottom: 1px solid var(--line); paddi
 .desktop-install-actions .ghost {
   width: 100%;
 }
+.desktop-install-actions a.primary {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  text-align: center;
+  text-decoration: none;
+  box-sizing: border-box;
+}
 .desktop-install-note {
   margin: 0;
   padding: 10px 12px;

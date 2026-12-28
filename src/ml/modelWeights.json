@@ -1,6 +1,6 @@
 {
   "version": 1,
-  "project": "FurEver 5-Day Foster",
+  "project": "Interactive Pet",
   "trained_on": "synthetic_petfinder_schema",
   "n_samples": 6000,
   "schema": "PetFinder.my Adoption Prediction train.csv",

@@ -9,6 +9,9 @@ import {
 } from "../storage";
 import type { ShelterPet } from "../types";
 
+export const WINDOWS_INSTALLER_URL =
+  "https://github.com/jayren1121-afk/interactive-pet-foster/releases/download/v1.0.0/InteractivePet-Setup.exe";
+
 interface Props {
   pets: ShelterPet[];
   focusedPetId: string | null;
@@ -29,7 +32,6 @@ export default function DesktopSummonModal({
   const [cooldown, setCooldown] = useState<DesktopCooldown | null>(loadDesktopCooldown);
   const [now, setNow] = useState(Date.now());
   const [selectedId, setSelectedId] = useState<string | null>(focusedPetId ?? pets[0]?.id ?? null);
-  const [previewNote, setPreviewNote] = useState(false);
 
   useEffect(() => {
     const id = window.setInterval(() => {
@@ -54,19 +56,17 @@ export default function DesktopSummonModal({
           <h2>{t("desktopInstallTitle", { petName: installPetName })}</h2>
           <p className="lead">{t("desktopInstallBody")}</p>
           <div className="desktop-install-actions">
-            <button
+            <a
               className="primary"
-              type="button"
+              href={WINDOWS_INSTALLER_URL}
+              download="InteractivePet-Setup.exe"
               data-testid="btn-desktop-download"
-              onClick={() => setPreviewNote(true)}
             >
               {t("desktopInstallDownload")}
-            </button>
-            {previewNote && (
-              <p className="desktop-install-note" data-testid="desktop-install-note">
-                {t("desktopInstallPreviewNote")}
-              </p>
-            )}
+            </a>
+            <p className="desktop-install-note" data-testid="desktop-install-note">
+              {t("desktopInstallPreviewNote")}
+            </p>
             <button
               className="ghost"
               type="button"
