@@ -10,7 +10,7 @@ import {
 import type { ShelterPet } from "../types";
 
 export const WINDOWS_INSTALLER_URL =
-  "https://github.com/jayren1121-afk/interactive-pet-foster/releases/download/v1.0.0/InteractivePet-Setup.exe";
+  "https://github.com/jayren1121-afk/interactive-pet-foster/releases/latest/download/InteractivePet-Setup.exe";
 
 interface Props {
   pets: ShelterPet[];
@@ -55,6 +55,9 @@ export default function DesktopSummonModal({
         <div className="adopt-card desktop-install-card">
           <h2>{t("desktopInstallTitle", { petName: installPetName })}</h2>
           <p className="lead">{t("desktopInstallBody")}</p>
+          <p className="desktop-install-trust" data-testid="desktop-install-trust">
+            {t("desktopInstallTrustTip")}
+          </p>
           <div className="desktop-install-actions">
             <a
               className="primary"

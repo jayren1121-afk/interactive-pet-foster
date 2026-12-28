@@ -982,6 +982,17 @@ table.weights td, table.weights th { border-bottom: 1px solid var(--line); paddi
   margin: 0 0 8px;
   font-size: 22px;
 }
+.desktop-install-trust {
+  margin: 12px 0 0;
+  padding: 10px 12px;
+  border-radius: 12px;
+  background: #eef6ee;
+  border: 1px solid #c9ddc8;
+  color: #3f5a42;
+  font-size: 13px;
+  font-weight: 700;
+  line-height: 1.45;
+}
 .desktop-install-actions {
   display: grid;
   gap: 8px;

@@ -9,9 +9,9 @@ The app includes 18 pixel-art breeds, including Mixed Breed, and 3 illustrated c
 ## Live preview and Windows installer
 
 - Web courtyard: [https://furever-yard-9x4k2m.pages.dev](https://furever-yard-9x4k2m.pages.dev)
-- Windows one-click installer (Release `v1.0.0`): [InteractivePet-Setup.exe](https://github.com/jayren1121-afk/interactive-pet-foster/releases/download/v1.0.0/InteractivePet-Setup.exe)
+- Windows one-click installer: [InteractivePet-Setup.exe](https://github.com/jayren1121-afk/interactive-pet-foster/releases/latest/download/InteractivePet-Setup.exe)
 
-Download `InteractivePet-Setup.exe`, double-click it, and the app installs automatically. No unzipping is needed. After install, **Move to Desktop** on the web courtyard can summon the pet.
+Download `InteractivePet-Setup.exe`, double-click it, and the app installs automatically. No unzipping is needed. A direct launch shows the desktop pet and opens the web courtyard. After install, **Move to Desktop** on the web courtyard can summon the pet.
 
 ## Run locally
 

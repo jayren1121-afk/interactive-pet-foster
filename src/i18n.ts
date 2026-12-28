@@ -269,6 +269,7 @@ const en = {
   desktopInstallTitle: "Move {petName} to the computer desktop?",
   desktopInstallBody: "Click once to download InteractivePet-Setup.exe, then double-click it to install automatically—no unzipping needed. Once installed, Move to Desktop will summon your pet right away.",
   desktopInstallDownload: "Download InteractivePet-Setup.exe",
+  desktopInstallTrustTip: "Open-source MIT app (unsigned): If Windows SmartScreen appears, click More info → Run anyway to finish the one-click install automatically.",
   desktopInstallPreviewNote: "After the installer finishes, tap “I already installed it, summon again.” Keep Interactive Pet open while you use Move to Desktop.",
   desktopInstallRetry: "I already installed it, summon again",
   desktopInstallStay: "Stay and play on the web",

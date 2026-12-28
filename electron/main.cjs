@@ -1,5 +1,4 @@
 const { app, BrowserWindow, Tray, Menu, ipcMain, screen, nativeImage, shell } = require("electron");
-const fs = require("fs");
 const path = require("path");
 const { t } = require("./locale.cjs");
 const {
@@ -168,6 +167,24 @@ function centerPetOnScreen() {
   petWin.show();
 }
 
+function petIsOffscreen() {
+  if (!petWin || petWin.isDestroyed()) return true;
+  const bounds = petWin.getBounds();
+  const work = displayWorkArea(petWin);
+  const clamped = clampPetPosition(bounds.x, bounds.y, work, WIN_W, WIN_H);
+  return clamped.x !== bounds.x || clamped.y !== bounds.y || bounds.width !== WIN_W || bounds.height !== WIN_H;
+}
+
+function bringPetToFront() {
+  if (!petWin || petWin.isDestroyed()) {
+    createPetWindow();
+    return;
+  }
+  petWin.show();
+  if (petIsOffscreen()) centerPetOnScreen();
+  else clampPetInPlace();
+}
+
 function createPetWindow() {
   if (petWin) {
     petWin.show();
@@ -290,36 +307,27 @@ function buildTray() {
 }
 
 function handleProtocolArgv(argv) {
-  const summon = parseSummon(findProtocolUrl(argv));
+  const url = findProtocolUrl(argv);
+  if (!url) return false;
+  const summon = parseSummon(url);
   if (summon) summonPet(summon);
-  return Boolean(summon);
-}
-
-function firstInstallFlagPath() {
-  return path.join(app.getPath("userData"), "first-install-web-opened.flag");
+  else bringPetToFront();
+  return true;
 }
 
 function openWebCourtyard() {
   return shell.openExternal(WEB_COURTYARD_URL);
 }
 
-function maybeOpenWebCourtyardOnFirstLaunch() {
-  const flag = firstInstallFlagPath();
-  if (fs.existsSync(flag)) return false;
-  fs.mkdirSync(path.dirname(flag), { recursive: true });
-  fs.writeFileSync(flag, "1");
+function launchDirectSession() {
+  bringPetToFront();
   openWebCourtyard();
-  return true;
 }
 
 if (gotLock) {
   app.on("second-instance", (_event, argv) => {
-    if (!handleProtocolArgv(argv) && companionWin) {
-      companionWin.show();
-      companionWin.focus();
-    } else if (!companionWin && !findProtocolUrl(argv)) {
-      createCompanion();
-    }
+    if (handleProtocolArgv(argv)) return;
+    launchDirectSession();
   });
 
   app.on("open-url", (event, url) => {
@@ -339,11 +347,7 @@ if (gotLock) {
     });
 
     const launchedByProtocol = handleProtocolArgv(process.argv);
-    if (!launchedByProtocol) {
-      const firstLaunch = maybeOpenWebCourtyardOnFirstLaunch();
-      if (firstLaunch) createPetWindow();
-      else createCompanion();
-    }
+    if (!launchedByProtocol) launchDirectSession();
 
     ipcMain.handle("pet-move", (_e, payload) => {
       if (!petWin) return null;
