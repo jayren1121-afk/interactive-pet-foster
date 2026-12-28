@@ -1,6 +1,13 @@
 const { app, BrowserWindow, Tray, Menu, ipcMain, screen, nativeImage } = require("electron");
 const path = require("path");
 const { t } = require("./locale.cjs");
+const {
+  WIN_W,
+  WIN_H,
+  clampPetPosition,
+  bounceFacing,
+  bottomCenterPosition,
+} = require("./petBounds.cjs");
 
 const isDev = !app.isPackaged;
 let companionWin = null;
@@ -100,27 +107,75 @@ function createCompanion() {
   });
 }
 
+function displayWorkArea(win) {
+  try {
+    if (win && !win.isDestroyed()) {
+      const display = screen.getDisplayMatching(win.getBounds());
+      if (display?.workArea) return display.workArea;
+    }
+  } catch {
+    // Fall back to the primary display when matching fails.
+  }
+  return screen.getPrimaryDisplay().workArea;
+}
+
 function petAnchor() {
   const work = screen.getPrimaryDisplay().workArea;
-  const width = 380;
-  const height = 460;
+  const pos = bottomCenterPosition(work);
   return {
-    width,
-    height,
-    x: work.x + work.width - width - 24,
-    y: work.y + work.height - height,
+    width: WIN_W,
+    height: WIN_H,
+    x: pos.x,
+    y: pos.y,
   };
+}
+
+function placePetWindow(x, y, facing = 1) {
+  if (!petWin || petWin.isDestroyed()) return null;
+  const work = displayWorkArea(petWin);
+  const clamped = clampPetPosition(x, y, work, WIN_W, WIN_H);
+  petWin.setBounds({
+    x: clamped.x,
+    y: clamped.y,
+    width: WIN_W,
+    height: WIN_H,
+  });
+  return {
+    ...clamped,
+    facing: bounceFacing(facing, clamped.hitLeft, clamped.hitRight),
+  };
+}
+
+function clampPetInPlace() {
+  if (!petWin || petWin.isDestroyed()) return null;
+  const bounds = petWin.getBounds();
+  return placePetWindow(bounds.x, bounds.y);
+}
+
+function centerPetOnScreen() {
+  if (!petWin) createPetWindow();
+  if (!petWin || petWin.isDestroyed()) return;
+  const work = screen.getPrimaryDisplay().workArea;
+  const pos = bottomCenterPosition(work);
+  petWin.setBounds({
+    x: pos.x,
+    y: pos.y,
+    width: WIN_W,
+    height: WIN_H,
+  });
+  petWin.show();
 }
 
 function createPetWindow() {
   if (petWin) {
     petWin.show();
+    clampPetInPlace();
     return petWin;
   }
   const anchor = petAnchor();
   petWin = new BrowserWindow({
-    width: anchor.width,
-    height: anchor.height,
+    width: WIN_W,
+    height: WIN_H,
     x: anchor.x,
     y: anchor.y,
     transparent: true,
@@ -140,8 +195,10 @@ function createPetWindow() {
   petWin.setAlwaysOnTop(true, "screen-saver");
   petWin.setVisibleOnAllWorkspaces(true, { visibleOnFullScreen: true });
   petWin.setBackgroundColor("#00000000");
+  petWin.setBounds({ x: anchor.x, y: anchor.y, width: WIN_W, height: WIN_H });
   loadApp(petWin, true);
   petWin.webContents.on("did-finish-load", () => {
+    clampPetInPlace();
     if (pendingSummon) petWin.webContents.send("desktop-pet-changed", pendingSummon);
   });
   petWin.on("closed", () => {
@@ -161,6 +218,7 @@ function summonPet(payload) {
   pendingSummon = payload;
   const win = createPetWindow();
   win.show();
+  clampPetInPlace();
   win.webContents.send("desktop-pet-changed", payload);
   notifyCompanion("desktop-pet-changed", payload);
 }
@@ -172,9 +230,13 @@ function hidePet() {
 
 function parkPet() {
   if (!petWin) return;
-  const work = screen.getPrimaryDisplay().workArea;
-  const [width, height] = petWin.getSize();
-  petWin.setPosition(work.x + work.width - width - 12, work.y + work.height - height);
+  const work = displayWorkArea(petWin);
+  const parked = clampPetPosition(
+    work.x + work.width - WIN_W - 12,
+    work.y + work.height - WIN_H,
+    work,
+  );
+  placePetWindow(parked.x, parked.y);
 }
 
 function sendPetCommand(command) {
@@ -209,9 +271,13 @@ function buildTray() {
         label: t("showPet"),
         click: () => {
           if (!petWin) createPetWindow();
-          else petWin.show();
+          else {
+            petWin.show();
+            clampPetInPlace();
+          }
         },
       },
+      { label: t("centerPet"), click: () => centerPetOnScreen() },
       { label: t("parkPet"), click: () => parkPet() },
       { type: "separator" },
       { label: t("quit"), click: () => app.quit() },
@@ -245,15 +311,30 @@ if (gotLock) {
     registerProtocol();
     buildTray();
 
+    screen.on("display-metrics-changed", () => {
+      clampPetInPlace();
+    });
+    screen.on("display-removed", () => {
+      clampPetInPlace();
+    });
+
     const launchedByProtocol = handleProtocolArgv(process.argv);
     if (!launchedByProtocol) createCompanion();
 
-    ipcMain.on("pet-move", (_e, { x, y }) => {
-      if (!petWin) return;
-      petWin.setPosition(Math.round(x), Math.round(y));
+    ipcMain.handle("pet-move", (_e, payload) => {
+      if (!petWin) return null;
+      const x = payload?.x;
+      const y = payload?.y;
+      const facing = payload?.facing === -1 ? -1 : 1;
+      return placePetWindow(x, y, facing);
     });
-    ipcMain.handle("pet-bounds", () => (petWin ? petWin.getBounds() : { x: 0, y: 0, width: 380, height: 460 }));
-    ipcMain.handle("screen-work-area", () => screen.getPrimaryDisplay().workArea);
+    ipcMain.handle("pet-clamp", () => clampPetInPlace());
+    ipcMain.handle("pet-bounds", () => {
+      const placed = clampPetInPlace();
+      if (!placed) return { x: 0, y: 0, width: WIN_W, height: WIN_H };
+      return { x: placed.x, y: placed.y, width: WIN_W, height: WIN_H };
+    });
+    ipcMain.handle("screen-work-area", () => displayWorkArea(petWin));
     ipcMain.on("open-companion", () => createCompanion());
     ipcMain.on("park-pet", () => parkPet());
     ipcMain.on("hide-pet", () => hidePet());

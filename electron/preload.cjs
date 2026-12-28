@@ -2,7 +2,8 @@ const { contextBridge, ipcRenderer } = require("electron");
 
 const desktopApi = {
   isDesktop: true,
-  movePetWindow: (x, y) => ipcRenderer.send("pet-move", { x, y }),
+  movePetWindow: (x, y, facing) => ipcRenderer.invoke("pet-move", { x, y, facing }),
+  clampPetWindow: () => ipcRenderer.invoke("pet-clamp"),
   getPetWindowBounds: () => ipcRenderer.invoke("pet-bounds"),
   getScreenWorkArea: () => ipcRenderer.invoke("screen-work-area"),
   openCompanion: () => ipcRenderer.send("open-companion"),

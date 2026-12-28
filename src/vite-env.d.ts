@@ -8,7 +8,16 @@ interface DesktopSummon {
 
 interface FureverDesktop {
   isDesktop: boolean;
-  movePetWindow: (x: number, y: number) => void;
+  movePetWindow: (x: number, y: number, facing?: 1 | -1) => Promise<{
+    x: number;
+    y: number;
+    width: number;
+    height: number;
+    hitLeft: boolean;
+    hitRight: boolean;
+    facing: 1 | -1;
+  } | null>;
+  clampPetWindow: () => Promise<{ x: number; y: number; width: number; height: number } | null>;
   getPetWindowBounds: () => Promise<{ x: number; y: number; width: number; height: number }>;
   getScreenWorkArea: () => Promise<{ x: number; y: number; width: number; height: number }>;
   openCompanion: () => void;

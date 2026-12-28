@@ -246,21 +246,19 @@ export default function WidgetApp() {
       const current = mindRef.current;
       if (!drag.current && !moving && current.state === "walk" && window.desktopPet) {
         moving = true;
-        window.desktopPet.getScreenWorkArea().then((area) => {
-          window.desktopPet?.getPetWindowBounds().then((bounds) => {
-            const step = current.facing * 90 * dt;
-            let x = bounds.x + step;
-            const min = area.x;
-            const max = area.x + area.width - bounds.width;
-            if (x < min || x > max) {
-              x = Math.max(min, Math.min(max, x));
-              setMind((m) => ({ ...m, facing: m.facing === 1 ? -1 : 1 }));
-            }
-            window.desktopPet?.movePetWindow(Math.round(x), Math.round(bounds.y));
-          }).finally(() => {
-            moving = false;
-          });
-        }).catch(() => {
+        window.desktopPet.getPetWindowBounds().then((bounds) => {
+          const step = current.facing * 90 * dt;
+          return window.desktopPet?.movePetWindow(
+            Math.round(bounds.x + step),
+            Math.round(bounds.y),
+            current.facing,
+          );
+        }).then((result) => {
+          if (!result) return;
+          if (result.hitLeft || result.hitRight) {
+            setMind((m) => ({ ...m, facing: result.facing }));
+          }
+        }).catch(() => undefined).finally(() => {
           moving = false;
         });
       }
@@ -468,12 +466,16 @@ export default function WidgetApp() {
           const dy = event.screenY - drag.current.startY;
           if (Math.abs(dx) > 3 || Math.abs(dy) > 3) drag.current.moved = true;
           if (!drag.current.moved) return;
-          window.desktopPet?.movePetWindow(drag.current.originX + dx, drag.current.originY + dy);
+          window.desktopPet?.movePetWindow(
+            Math.round(drag.current.originX + dx),
+            Math.round(drag.current.originY + dy),
+          );
         }}
         onPointerUp={() => {
           const current = drag.current;
           drag.current = null;
           nextAtRef.current = Date.now() + nextWanderDelay(pet);
+          if (current?.moved) window.desktopPet?.clampPetWindow();
           if (current && !current.moved) onPetClick();
         }}
       >

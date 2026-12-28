@@ -7,6 +7,7 @@ const STRINGS = {
     openCompanion: "Open courtyard",
     showPet: "Show desktop pet",
     parkPet: "Park pet in corner",
+    centerPet: "Center Pet on Screen",
     quit: "Quit",
     petPat: "Pet",
     feed: "Feed Treat",
