@@ -1,4 +1,5 @@
 import { useEffect, useState } from "react";
+import { courtyardImageUrl, type CourtyardStyle } from "../courtyard";
 import { spriteUrl } from "../pet/sprites";
 import type { Pose, ShelterPet } from "../types";
 
@@ -19,7 +20,7 @@ const START: Array<Pick<Critter, "x" | "y" | "facing" | "pose">> = [
   { x: 88, y: 12, facing: -1, pose: "happy" },
 ];
 
-export default function CourtyardScene({ pets }: { pets: ShelterPet[] }) {
+export default function CourtyardScene({ pets, style }: { pets: ShelterPet[]; style: CourtyardStyle }) {
   const [critters, setCritters] = useState<Critter[]>(() =>
     pets.slice(0, 6).map((pet, i) => ({ pet, ...START[i] })),
   );
@@ -40,7 +41,7 @@ export default function CourtyardScene({ pets }: { pets: ShelterPet[] }) {
               facing,
               pose: "walk",
               x: Math.max(8, Math.min(90, c.x + facing * (4 + Math.random() * 6))),
-              y: Math.max(6, Math.min(14, c.y + (Math.random() * 3 - 1.5))),
+              y: Math.max(5, Math.min(22, c.y + (Math.random() * 3 - 1.5))),
             };
           }
           if (roll < 0.48) return { ...c, pose: "sleep" };
@@ -55,45 +56,29 @@ export default function CourtyardScene({ pets }: { pets: ShelterPet[] }) {
 
   return (
     <div className="yard-scene" aria-hidden="true">
-      <div className="yard-sky">
-        <div className="yard-sun" />
-        <div className="yard-cloud c1" />
-        <div className="yard-cloud c2" />
-        <div className="yard-cloud c3" />
-      </div>
-      <div className="yard-hills" />
-      <div className="yard-cottage">
-        <div className="cottage-roof" />
-        <div className="cottage-body">
-          <div className="cottage-window" />
-          <div className="cottage-door" />
-        </div>
-        <div className="cottage-awning" />
-      </div>
-      <div className="yard-tree">
-        <div className="tree-crown" />
-        <div className="tree-trunk" />
-      </div>
-      <div className="yard-bush b1" />
-      <div className="yard-bush b2" />
-      <div className="yard-flowers f1" />
-      <div className="yard-flowers f2" />
-      <div className="yard-fence" />
-      <div className="yard-grass" />
-      <div className="yard-path" />
-      <div className="yard-bowl" />
+      <img
+        className="yard-bg"
+        src={courtyardImageUrl(style)}
+        alt=""
+        data-testid="courtyard-bg"
+        data-style={style}
+      />
       {critters.map((c) => (
-        <img
+        <span
           key={c.pet.id}
-          className={`pixel yard-critter ${c.pose === "walk" ? "bob" : ""} ${c.pose === "sleep" ? "sleeping" : ""}`}
-          src={spriteUrl(c.pet.breedId, c.pose)}
-          alt=""
+          className="yard-critter-wrap"
           style={{
             left: `calc(${c.x}% - 36px)`,
             bottom: `${c.y}%`,
-            transform: `scaleX(${c.facing})`,
           }}
-        />
+        >
+          <img
+            className={`pixel yard-critter ${c.pose === "walk" ? "bob" : ""} ${c.pose === "sleep" ? "sleeping" : ""}`}
+            src={spriteUrl(c.pet.breedId, c.pose)}
+            alt=""
+            style={{ transform: `scaleX(${c.facing})` }}
+          />
+        </span>
       ))}
     </div>
   );

@@ -222,12 +222,14 @@ img.pixel {
   left: 16px;
   right: 16px;
   max-width: 280px;
-  background: #fffaf2;
-  border: 2px solid #2a211c;
+  background: rgba(255, 250, 242, 0.88);
+  backdrop-filter: blur(8px);
+  border: 1px solid rgba(255, 255, 255, 0.75);
   border-radius: 14px;
   padding: 8px 10px;
   font-weight: 700;
   font-size: 14px;
+  box-shadow: 0 8px 20px rgba(60, 40, 20, 0.14);
 }
 
 .meters { display: grid; gap: 8px; margin: 12px 0; }
@@ -382,7 +384,7 @@ table.weights td, table.weights th { border-bottom: 1px solid var(--line); paddi
   min-height: 100vh;
   display: grid;
   grid-template-rows: auto 1fr auto;
-  background: #8ec8ef;
+  background: #d7c4a4;
 }
 .yard-top {
   display: flex;
@@ -390,8 +392,10 @@ table.weights td, table.weights th { border-bottom: 1px solid var(--line); paddi
   gap: 16px;
   align-items: center;
   padding: 16px 20px 10px;
-  background: linear-gradient(#ffe7b8, #f6d39a);
-  border-bottom: 4px solid #c48a4a;
+  background: rgba(255, 250, 242, 0.88);
+  backdrop-filter: blur(10px);
+  border-bottom: 1px solid rgba(196, 138, 74, 0.28);
+  box-shadow: 0 8px 24px rgba(90, 58, 32, 0.08);
 }
 .yard-top h1 { margin: 0; font-size: 28px; }
 .yard-top h1 span { color: #c4653d; }
@@ -409,143 +413,82 @@ table.weights td, table.weights th { border-bottom: 1px solid var(--line); paddi
   position: relative;
   min-height: 560px;
   overflow: hidden;
+  background: #cbb892;
 }
 .yard-scene { position: absolute; inset: 0; }
-.yard-sky {
-  position: absolute; inset: 0 0 38% 0;
-  background: linear-gradient(#7ec4f2 0%, #b9e3ff 55%, #ffe7b0 100%);
-}
-.yard-sun {
+.yard-bg {
   position: absolute;
-  top: 28px; right: 12%;
-  width: 72px; height: 72px;
-  background: #ffd56a;
-  border: 4px solid #f0b43a;
-  box-shadow: 0 0 0 8px rgba(255, 213, 106, 0.35);
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  object-position: center bottom;
+  pointer-events: none;
+  user-select: none;
 }
-.yard-cloud {
-  position: absolute;
-  height: 18px;
-  background: #fffaf2;
-  border-radius: 20px;
-  opacity: 0.9;
-}
-.yard-cloud.c1 { width: 90px; top: 36px; left: 12%; }
-.yard-cloud.c2 { width: 70px; top: 68px; left: 34%; }
-.yard-cloud.c3 { width: 110px; top: 28px; left: 58%; }
-.yard-hills {
-  position: absolute;
-  left: 0; right: 0; bottom: 34%;
-  height: 90px;
-  background:
-    radial-gradient(120px 70px at 18% 100%, #8fbf72 70%, transparent 71%),
-    radial-gradient(160px 80px at 48% 100%, #7eae64 70%, transparent 71%),
-    radial-gradient(140px 74px at 82% 100%, #93c276 70%, transparent 71%);
-}
-.yard-cottage { position: absolute; left: 7%; bottom: 30%; width: 150px; z-index: 1; }
-.cottage-roof {
-  height: 42px;
-  background: #c4653d;
-  clip-path: polygon(50% 0, 100% 100%, 0 100%);
-}
-.cottage-body {
-  height: 78px;
-  background: #f3d7b0;
-  border: 4px solid #8a5a32;
-  position: relative;
-}
-.cottage-window {
-  position: absolute; left: 16px; top: 16px;
-  width: 28px; height: 28px;
-  background: #8fd0f0;
-  border: 3px solid #8a5a32;
-}
-.cottage-door {
-  position: absolute; right: 18px; bottom: 0;
-  width: 28px; height: 42px;
-  background: #8a5a32;
-}
-.cottage-awning {
-  position: absolute; left: -8px; right: -8px; top: 40px;
-  height: 16px;
-  background: repeating-linear-gradient(90deg, #f28aa0 0 12px, #fff6ea 12px 24px);
-  border: 3px solid #8a5a32;
-}
-.yard-tree { position: absolute; right: 9%; bottom: 30%; width: 90px; z-index: 1; }
-.tree-crown {
-  width: 90px; height: 78px;
-  background: #4f8a45;
-  border-radius: 40px 40px 18px 18px;
-  box-shadow: inset -10px -8px 0 #3d6d36;
-}
-.tree-trunk {
-  width: 18px; height: 46px;
-  margin: -4px auto 0;
-  background: #8a5a32;
-}
-.yard-bush, .yard-flowers {
-  position: absolute;
-  z-index: 1;
-}
-.yard-bush {
-  width: 54px; height: 28px;
-  background: #5d9a4e;
-  border-radius: 20px;
-}
-.yard-bush.b1 { left: 22%; bottom: 29%; }
-.yard-bush.b2 { right: 24%; bottom: 28%; }
-.yard-flowers {
-  width: 10px; height: 10px;
-  background: #f28aa0;
-  box-shadow: 14px 4px 0 #e2b15a, 6px 12px 0 #f3c7a6;
-}
-.yard-flowers.f1 { left: 26%; bottom: 27%; }
-.yard-flowers.f2 { right: 28%; bottom: 26%; }
-.yard-fence {
-  position: absolute;
-  left: 0; right: 0; bottom: 22%;
-  height: 28px;
-  background:
-    repeating-linear-gradient(90deg, #c9955a 0 10px, transparent 10px 28px),
-    linear-gradient(#d7a86a, #b8844a);
-  border-top: 4px solid #8a5a32;
-  border-bottom: 4px solid #8a5a32;
-  z-index: 1;
-}
-.yard-grass {
-  position: absolute;
-  left: 0; right: 0; bottom: 0;
-  height: 32%;
-  background:
-    repeating-linear-gradient(90deg, #7cb85a 0 16px, #6eaa4e 16px 32px),
-    #74b353;
-}
-.yard-path {
-  position: absolute;
-  left: 38%; right: 38%; bottom: 0;
-  height: 32%;
-  background: repeating-linear-gradient(#e2c08a 0 12px, #d4ae74 12px 24px);
-  clip-path: polygon(28% 0, 72% 0, 100% 100%, 0 100%);
-}
-.yard-bowl {
-  position: absolute;
-  left: 52%; bottom: 16%;
-  width: 42px; height: 18px;
-  background: #c4653d;
-  border-radius: 0 0 18px 18px;
-  border: 3px solid #8a3d24;
-  box-shadow: inset 0 6px 0 #f0c27a;
-  z-index: 4;
-}
-.yard-critter {
+.yard-critter-wrap {
   position: absolute;
   width: 72px;
   height: 72px;
   z-index: 3;
-  image-rendering: pixelated;
   pointer-events: none;
 }
+.yard-critter-wrap::after,
+.yard .pixel-pet::before {
+  content: "";
+  position: absolute;
+  left: 16%;
+  right: 16%;
+  bottom: 4px;
+  height: 12px;
+  border-radius: 50%;
+  background: radial-gradient(ellipse at center, rgba(48, 30, 16, 0.34) 0%, rgba(48, 30, 16, 0.12) 48%, transparent 74%);
+  pointer-events: none;
+}
+.yard-critter {
+  position: relative;
+  z-index: 1;
+  width: 72px;
+  height: 72px;
+  image-rendering: pixelated;
+  pointer-events: none;
+  filter: drop-shadow(0 1px 0 rgba(255, 250, 242, 0.18));
+}
 .yard .pixel-pet { z-index: 5; bottom: 10%; }
+.yard .pixel-pet::before { z-index: 0; height: 16px; bottom: 8px; }
+.yard .pixel-pet img {
+  position: relative;
+  z-index: 1;
+  filter: drop-shadow(0 2px 1px rgba(48, 30, 16, 0.18));
+}
+.theme-switcher {
+  position: absolute;
+  left: 14px;
+  top: 14px;
+  z-index: 8;
+  display: flex;
+  gap: 4px;
+  padding: 5px;
+  border-radius: 999px;
+  background: rgba(255, 250, 242, 0.85);
+  backdrop-filter: blur(8px);
+  box-shadow: 0 8px 22px rgba(60, 40, 20, 0.16);
+  border: 1px solid rgba(255, 255, 255, 0.7);
+}
+.theme-switcher button {
+  border: 0;
+  background: transparent;
+  color: var(--ink);
+  border-radius: 999px;
+  padding: 7px 11px;
+  font-weight: 800;
+  font-size: 13px;
+}
+.theme-switcher button.picked {
+  background: #fff6ea;
+  box-shadow: inset 0 0 0 2px var(--terra);
+  color: var(--terra-deep);
+}
 .yard .pixel-pet.ambient { pointer-events: none; }
 .courtyard-bubble {
   top: 18px;
@@ -561,19 +504,27 @@ table.weights td, table.weights th { border-bottom: 1px solid var(--line); paddi
   transform: translateX(-50%);
   margin: 0;
   padding: 10px 14px;
-  background: rgba(255, 250, 242, 0.92);
-  border: 2px solid #8a5a32;
+  background: rgba(255, 250, 242, 0.86);
+  backdrop-filter: blur(8px);
+  border: 1px solid rgba(255, 255, 255, 0.72);
   border-radius: 14px;
   font-weight: 800;
   z-index: 4;
   max-width: min(520px, 90%);
   text-align: center;
+  box-shadow: 0 10px 24px rgba(60, 40, 20, 0.16);
 }
 
 .yard-hud {
   padding: 12px 18px 16px;
-  background: #fff6ea;
-  border-top: 4px solid #c48a4a;
+  background: rgba(255, 250, 242, 0.9);
+  backdrop-filter: blur(10px);
+  border-top: 1px solid rgba(196, 138, 74, 0.28);
+  box-shadow: 0 -8px 24px rgba(90, 58, 32, 0.08);
+}
+.yard-hud .ghost {
+  background: rgba(255, 255, 255, 0.85);
+  backdrop-filter: blur(6px);
 }
 .hud-status {
   display: flex;
@@ -628,4 +579,11 @@ table.weights td, table.weights th { border-bottom: 1px solid var(--line); paddi
   .stage { height: 300px; }
   .hud-meters { grid-template-columns: 1fr; }
   .yard { min-height: 480px; }
+  .theme-switcher {
+    left: 10px;
+    right: 10px;
+    top: 10px;
+    justify-content: center;
+    flex-wrap: wrap;
+  }
 }

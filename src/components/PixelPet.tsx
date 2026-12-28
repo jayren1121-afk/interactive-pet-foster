@@ -77,7 +77,7 @@ export default function PixelPet({
           if (Math.abs(dx) > 4 || Math.abs(dy) > 4) moved.current = true;
           const nextX = drag.current.originX + (dx / stage.width) * 100;
           const nextY = drag.current.originY - (dy / stage.height) * 100;
-          onDrag(Math.max(6, Math.min(90, nextX)), Math.max(6, Math.min(42, nextY)));
+          onDrag(Math.max(6, Math.min(90, nextX)), Math.max(4, Math.min(30, nextY)));
         }}
         onPointerUp={() => {
           if (!moved.current) onPat();
