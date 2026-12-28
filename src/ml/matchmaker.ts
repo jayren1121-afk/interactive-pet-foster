@@ -1,4 +1,5 @@
 import { t } from "../i18n";
+import { learnedBlendWeight, learnedTraitVector } from "../storage";
 import { modelWeights, scoreUrgency, urgencyBand } from "./urgency";
 import type { AdoptPrefs, MatchResult, QuizAnswers, ShelterPet, TraitVector } from "../types";
 
@@ -90,6 +91,17 @@ function vec(traits: TraitVector): number[] {
   return TRAIT_KEYS.map((k) => traits[k]);
 }
 
+export function blendLearnedTraits(base: TraitVector): TraitVector {
+  const learned = learnedTraitVector();
+  const weight = learnedBlendWeight();
+  if (!learned || weight <= 0) return base;
+  const next = { ...base };
+  TRAIT_KEYS.forEach((key) => {
+    next[key] = clamp(base[key] * (1 - weight) + learned[key] * weight);
+  });
+  return next;
+}
+
 export function cosine(a: number[], b: number[]): number {
   let dot = 0;
   let na = 0;
@@ -156,14 +168,14 @@ function rankPets(
 }
 
 export function matchPets(answers: QuizAnswers, roster: ShelterPet[]): MatchResult[] {
-  const user = quizToTraits(answers);
+  const user = blendLearnedTraits(quizToTraits(answers));
   return rankPets(user, answers.species, roster, (pet, compat, urgency) =>
     reasons(pet, answers, compat, urgency),
   );
 }
 
 export function matchPetsFromPrefs(prefs: AdoptPrefs, roster: ShelterPet[]): MatchResult[] {
-  const user = prefsToTraits(prefs);
+  const user = blendLearnedTraits(prefsToTraits(prefs));
   return rankPets(user, prefs.species, roster, (pet, compat, urgency) => {
     const lines: string[] = [];
     if (compat >= 0.9) lines.push(t("reasonCompat"));

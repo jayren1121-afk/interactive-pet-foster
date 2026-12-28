@@ -1,4 +1,5 @@
-import type { PetState, ShelterPet } from "../types";
+import { chaseSpeedFor, personalityOf, prefersCenterPath, walkSpeedFor, wanderDelayFor, wanderWeightsFor } from "./personality";
+import type { FosterSession, PetState, ShelterPet } from "../types";
 
 export const WALK_ZONE = { minX: 10, maxX: 88, minY: 6, maxY: 22 };
 export const WALK_SPEED = 11;
@@ -12,12 +13,12 @@ export function clampBallSpot(x: number, y: number): { x: number; y: number } {
   };
 }
 
-export function stepChase(pose: WanderPose, ballX: number, ballY: number, dt: number): WanderPose {
+export function stepChase(pose: WanderPose, ballX: number, ballY: number, dt: number, speed = CHASE_SPEED): WanderPose {
   const dx = ballX - pose.x;
   const dy = ballY - pose.y;
   const dist = Math.hypot(dx, dy);
   const facing: 1 | -1 = dx === 0 ? pose.facing : dx > 0 ? 1 : -1;
-  const step = CHASE_SPEED * dt;
+  const step = speed * dt;
   if (dist <= Math.max(step, 0.4)) {
     return {
       ...pose,
@@ -61,20 +62,12 @@ export interface WanderPose {
   dragging: boolean;
 }
 
-export function nextWanderDelay(): number {
-  return 2200 + Math.random() * 3300;
+export function nextWanderDelay(pet?: ShelterPet): number {
+  return pet ? wanderDelayFor(pet) : 2200 + Math.random() * 3300;
 }
 
 export function pickWanderAction(pet: ShelterPet): WanderAction {
-  const energy = pet.traits.energy;
-  const calm = pet.traits.calm;
-  const affection = pet.traits.affection;
-  const weights: Record<WanderAction, number> = {
-    walk: 0.45 + (energy - 0.5) * 0.12,
-    sit: 0.22 + (calm - 0.5) * 0.08,
-    happy: 0.15 + (affection - 0.5) * 0.08,
-    sleep: 0.18 + (0.5 - energy) * 0.08,
-  };
+  const weights = wanderWeightsFor(pet);
   const entries = Object.entries(weights) as Array<[WanderAction, number]>;
   const total = entries.reduce((sum, [, weight]) => sum + Math.max(0.04, weight), 0);
   let roll = Math.random() * total;
@@ -85,7 +78,13 @@ export function pickWanderAction(pet: ShelterPet): WanderAction {
   return "sit";
 }
 
-export function pickWalkTarget(x: number, y: number): { x: number; y: number } {
+export function pickWalkTarget(x: number, y: number, pet?: ShelterPet): { x: number; y: number } {
+  if (pet && prefersCenterPath(pet) && Math.random() < 0.55) {
+    return {
+      x: 42 + Math.random() * 16,
+      y: 10 + Math.random() * 8,
+    };
+  }
   for (let i = 0; i < 8; i += 1) {
     const next = {
       x: WALK_ZONE.minX + Math.random() * (WALK_ZONE.maxX - WALK_ZONE.minX),
@@ -118,10 +117,10 @@ export function decideWander(pose: WanderPose, pet: ShelterPet, now = Date.now()
   const next: WanderPose = {
     ...pose,
     state: action,
-    nextAt: now + nextWanderDelay(),
+    nextAt: now + nextWanderDelay(pet),
   };
   if (action === "walk") {
-    const target = pickWalkTarget(pose.x, pose.y);
+    const target = pickWalkTarget(pose.x, pose.y, pet);
     next.targetX = target.x;
     next.targetY = target.y;
     next.facing = target.x >= pose.x ? 1 : -1;
@@ -132,12 +131,12 @@ export function decideWander(pose: WanderPose, pet: ShelterPet, now = Date.now()
   return next;
 }
 
-export function stepWander(pose: WanderPose, dt: number): WanderPose {
+export function stepWander(pose: WanderPose, dt: number, speed = WALK_SPEED): WanderPose {
   if (pose.dragging || pose.state !== "walk") return pose;
   const dx = pose.targetX - pose.x;
   const dy = pose.targetY - pose.y;
   const dist = Math.hypot(dx, dy);
-  const step = WALK_SPEED * dt;
+  const step = speed * dt;
   if (dist <= step || dist < 0.35) {
     return { ...pose, x: pose.targetX, y: pose.targetY, state: "sit" };
   }
@@ -163,4 +162,16 @@ export function resumeWander(pose: WanderPose, x: number, y: number): WanderPose
     targetY: y,
     nextAt: Date.now() + nextWanderDelay(),
   };
+}
+
+export function personalityChaseSpeed(pet: ShelterPet, session?: FosterSession | null): number {
+  return chaseSpeedFor(pet, session);
+}
+
+export function personalityWalkSpeed(pet: ShelterPet, session?: FosterSession | null): number {
+  return walkSpeedFor(pet, session);
+}
+
+export function personalityKind(pet: ShelterPet) {
+  return personalityOf(pet);
 }

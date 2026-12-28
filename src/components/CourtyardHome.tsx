@@ -16,9 +16,16 @@ import {
   type BehaviorMind,
 } from "../pet/behavior";
 import {
+  personalityOf,
+  shyHesitateMs,
+  shyWarmedUp,
+} from "../pet/personality";
+import {
   clampBallSpot,
   decideWander,
   pauseWander,
+  personalityChaseSpeed,
+  personalityWalkSpeed,
   reachedBall,
   resumeWander,
   startWander,
@@ -26,7 +33,7 @@ import {
   stepWander,
   type WanderPose,
 } from "../pet/wander";
-import { atMilestone, extendStay, saveDesktopCooldown, sessionForPet } from "../storage";
+import { atMilestone, extendStay, recordTraitInteraction, saveDesktopCooldown, sessionForPet } from "../storage";
 import type { AdoptPrefs, FosterSession, ShelterPet } from "../types";
 import AdoptPopup from "./AdoptPopup";
 import CourtyardScene from "./CourtyardScene";
@@ -113,6 +120,8 @@ export default function CourtyardHome({
   const pointerRef = useRef<{ x: number; y: number } | null>(null);
   const lastPetAtRef = useRef<Record<string, number>>({});
   const strokeTimerRef = useRef<number | null>(null);
+  const chaseReadyAtRef = useRef<Record<string, number>>({});
+  const hesitateUntilRef = useRef<Record<string, number>>({});
   adoptedRef.current = adoptedPets;
   liveRef.current = live;
   fastRef.current = fast;
@@ -185,9 +194,38 @@ export default function CourtyardHome({
           const pose = !chasing && !Number.isFinite(entry.wander.nextAt)
             ? resumeWander(entry.wander, entry.wander.x, entry.wander.y)
             : entry.wander;
-          const moved = chasing && item
-            ? stepChase(pose, item.x, item.y, dt)
-            : stepWander(decideWander(pose, pet, stamp), dt);
+          const hesitateUntil = hesitateUntilRef.current[session.petId] ?? 0;
+          if (!chasing && stamp < hesitateUntil) {
+            const paused = { ...pose, state: "sit" as const, targetX: pose.x, targetY: pose.y };
+            if (paused.state !== entry.wander.state) {
+              changed = true;
+              next[session.petId] = { wander: paused, mind: syncMind(entry.mind, paused) };
+            }
+            return;
+          }
+          if (chasing && item && stamp < (chaseReadyAtRef.current[session.petId] ?? 0)) {
+            const paused = { ...pose, state: "sit" as const, targetX: pose.x, targetY: pose.y };
+            changed = true;
+            next[session.petId] = { wander: paused, mind: syncMind(entry.mind, paused) };
+            return;
+          }
+          let moved = chasing && item
+            ? stepChase(pose, item.x, item.y, dt, personalityChaseSpeed(pet, session))
+            : stepWander(decideWander(pose, pet, stamp), dt, personalityWalkSpeed(pet, session));
+          if (!chasing && !item && moved.state !== "happy") {
+            const kind = personalityOf(pet);
+            const pointer = pointerRef.current;
+            const yard = yardRef.current;
+            if ((kind === "cuddly" || kind === "gentle") && pointer && yard && activeToolRef.current === "pet") {
+              const rect = yard.getBoundingClientRect();
+              const cursorX = ((pointer.x - rect.left) / rect.width) * 100;
+              const cursorY = ((rect.bottom - pointer.y) / rect.height) * 100;
+              const dist = Math.hypot(cursorX - moved.x, cursorY - moved.y);
+              if (dist >= 10 && dist < 24) {
+                moved = stepChase({ ...moved, state: "walk" }, cursorX, Math.max(6, Math.min(22, cursorY)), dt, personalityWalkSpeed(pet, session) * 0.7);
+              }
+            }
+          }
           if (chasing && item && !catchingRef.current && reachedBall(moved, item.x, item.y)) {
             catchingRef.current = true;
             queueMicrotask(() => catchItem(session.petId, item));
@@ -313,6 +351,7 @@ export default function CourtyardHome({
       },
     }));
     if (!result.accepted) return;
+    recordTraitInteraction(pet.traits);
     onSession({
       ...session,
       pets: session.pets + 1,
@@ -356,7 +395,46 @@ export default function CourtyardHome({
     return bestId;
   }
 
+  function reactToHand(clientX: number, clientY: number) {
+    adoptedRef.current.forEach((session) => {
+      const pet = roster.find((item) => item.id === session.petId);
+      const entry = liveRef.current[session.petId];
+      if (!pet || !entry || session.graduated) return;
+      const node = document.querySelector<HTMLElement>(`[data-testid='yard-pet-${pet.id}']`);
+      const box = node?.getBoundingClientRect();
+      const near = Boolean(
+        box &&
+        clientX >= box.left - 42 &&
+        clientX <= box.right + 42 &&
+        clientY >= box.top - 42 &&
+        clientY <= box.bottom + 42,
+      );
+      if (!near) return;
+      const kind = personalityOf(pet);
+      if (kind === "cuddly" || kind === "gentle") {
+        patchLive(pet.id, (current) => ({
+          mind: { ...current.mind, state: "happy" },
+          wander: { ...current.wander, state: "happy", nextAt: Date.now() + 1400 },
+        }));
+      }
+      if (kind === "shy" && !shyWarmedUp(session)) {
+        hesitateUntilRef.current[pet.id] = Date.now() + 700;
+        patchLive(pet.id, (current) => ({
+          mind: { ...current.mind, state: "sit" },
+          wander: {
+            ...current.wander,
+            state: "sit",
+            targetX: current.wander.x,
+            targetY: current.wander.y,
+            nextAt: Date.now() + 700,
+          },
+        }));
+      }
+    });
+  }
+
   function strokeAt(clientX: number, clientY: number) {
+    reactToHand(clientX, clientY);
     const petId = petIdAt(clientX, clientY);
     if (!petId) {
       setStroking(false);
@@ -426,10 +504,14 @@ export default function CourtyardHome({
     window.setTimeout(() => setItemBounce(false), 420);
     const petId = focusedRef.current ?? chaserId();
     if (petId && liveRef.current[petId]) {
+      const pet = roster.find((item) => item.id === petId);
+      const session = sessionForPet(adoptedRef.current, petId);
+      const hesitate = pet ? shyHesitateMs(pet, session) : 0;
+      chaseReadyAtRef.current[petId] = Date.now() + hesitate;
       patchLive(petId, (entry) => {
         const wander = {
           ...entry.wander,
-          state: "walk" as const,
+          state: (hesitate ? "sit" : "walk") as "sit" | "walk",
           facing: (spot.x >= entry.wander.x ? 1 : -1) as 1 | -1,
           targetX: spot.x,
           targetY: spot.y,
@@ -463,6 +545,8 @@ export default function CourtyardHome({
     setPreviewHappyId(petId);
     window.setTimeout(() => setPreviewHappyId((current) => (current === petId ? null : current)), 1100);
     const session = sessionForPet(adoptedRef.current, petId);
+    const caughtPet = roster.find((itemPet) => itemPet.id === petId);
+    if (caughtPet) recordTraitInteraction(caughtPet.traits);
     if (session && !session.graduated) {
       if (item.kind === "can") {
         onSession({
@@ -623,6 +707,7 @@ export default function CourtyardHome({
               bubble={selected ? entry.mind.bubble : null}
               selected={selected}
               testId={`yard-pet-${pet.id}`}
+              personality={personalityOf(pet)}
               dragEnabled={activeTool === "none"}
               onPat={() => handlePetClick(pet.id)}
               onDragStart={() => {

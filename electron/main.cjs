@@ -102,8 +102,8 @@ function createCompanion() {
 
 function petAnchor() {
   const work = screen.getPrimaryDisplay().workArea;
-  const width = 300;
-  const height = 240;
+  const width = 380;
+  const height = 460;
   return {
     width,
     height,
@@ -187,6 +187,8 @@ function showPetMenu() {
   const menu = Menu.buildFromTemplate([
     { label: t("petPat"), click: () => sendPetCommand("pet") },
     { label: t("feed"), click: () => sendPetCommand("feed") },
+    { label: t("throwBall"), click: () => sendPetCommand("ball") },
+    { label: t("renamePet"), click: () => sendPetCommand("rename") },
     { label: t("openYard"), click: () => createCompanion() },
     { label: t("hidePet"), click: () => hidePet() },
     { type: "separator" },
@@ -250,7 +252,7 @@ if (gotLock) {
       if (!petWin) return;
       petWin.setPosition(Math.round(x), Math.round(y));
     });
-    ipcMain.handle("pet-bounds", () => (petWin ? petWin.getBounds() : { x: 0, y: 0, width: 300, height: 240 }));
+    ipcMain.handle("pet-bounds", () => (petWin ? petWin.getBounds() : { x: 0, y: 0, width: 380, height: 460 }));
     ipcMain.handle("screen-work-area", () => screen.getPrimaryDisplay().workArea);
     ipcMain.on("open-companion", () => createCompanion());
     ipcMain.on("park-pet", () => parkPet());

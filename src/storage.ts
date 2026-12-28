@@ -1,5 +1,6 @@
 import { t } from "./i18n";
-import type { AdoptPrefs, AlbumState, FosterSession, QuizAnswers, ShelterPet } from "./types";
+import { emptyTraitCounts } from "./pet/personality";
+import type { AdoptPrefs, AlbumState, FosterSession, QuizAnswers, ShelterPet, TraitVector } from "./types";
 
 const KEY = "furever-v2";
 
@@ -148,4 +149,80 @@ export function saveDesktopCooldown(petId: string, at = Date.now()): DesktopCool
 export function desktopCooldownRemaining(cooldown: DesktopCooldown | null, now = Date.now()): number {
   if (!cooldown) return 0;
   return Math.max(0, cooldown.at + DESKTOP_COOLDOWN_MS - now);
+}
+
+const PREF_LEARN_KEY = "furever-pref-learn";
+const DESKTOP_NAMES_KEY = "furever-desktop-names";
+const TRAIT_KEYS: (keyof TraitVector)[] = ["energy", "affection", "calm", "independence", "play", "shyness"];
+
+export interface PrefLearnState {
+  counts: TraitVector;
+  total: number;
+}
+
+export function loadPrefLearn(): PrefLearnState {
+  try {
+    const raw = localStorage.getItem(PREF_LEARN_KEY);
+    if (!raw) return { counts: emptyTraitCounts(), total: 0 };
+    const parsed = JSON.parse(raw) as PrefLearnState;
+    return {
+      counts: { ...emptyTraitCounts(), ...parsed.counts },
+      total: parsed.total ?? 0,
+    };
+  } catch {
+    return { counts: emptyTraitCounts(), total: 0 };
+  }
+}
+
+export function recordTraitInteraction(traits: TraitVector, weight = 1): PrefLearnState {
+  const current = loadPrefLearn();
+  const counts = { ...current.counts };
+  TRAIT_KEYS.forEach((key) => {
+    counts[key] += traits[key] * weight;
+  });
+  const next = { counts, total: current.total + weight };
+  localStorage.setItem(PREF_LEARN_KEY, JSON.stringify(next));
+  return next;
+}
+
+export function learnedTraitVector(): TraitVector | null {
+  const learned = loadPrefLearn();
+  if (learned.total < 1) return null;
+  const next = emptyTraitCounts();
+  TRAIT_KEYS.forEach((key) => {
+    next[key] = Math.max(0.05, Math.min(0.98, learned.counts[key] / learned.total));
+  });
+  return next;
+}
+
+export function learnedBlendWeight(): number {
+  const total = loadPrefLearn().total;
+  if (total < 1) return 0;
+  return Math.min(0.48, total / (total + 6));
+}
+
+export function loadCustomName(petId: string): string | null {
+  try {
+    const raw = localStorage.getItem(DESKTOP_NAMES_KEY);
+    if (!raw) return null;
+    const parsed = JSON.parse(raw) as Record<string, string>;
+    const name = parsed?.[petId]?.trim();
+    return name || null;
+  } catch {
+    return null;
+  }
+}
+
+export function saveCustomName(petId: string, name: string): string {
+  const trimmed = name.trim().slice(0, 12);
+  if (!trimmed) return "";
+  let parsed: Record<string, string> = {};
+  try {
+    parsed = JSON.parse(localStorage.getItem(DESKTOP_NAMES_KEY) ?? "{}") as Record<string, string>;
+  } catch {
+    parsed = {};
+  }
+  parsed[petId] = trimmed;
+  localStorage.setItem(DESKTOP_NAMES_KEY, JSON.stringify(parsed));
+  return trimmed;
 }

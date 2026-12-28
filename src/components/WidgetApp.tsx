@@ -1,19 +1,35 @@
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { breedById } from "../data/breeds";
 import { breedSpriteSize } from "../data/breedScale";
+import { petName } from "../data/display";
 import { SEED_ROSTER } from "../data/roster";
-import { htmlLang, t } from "../i18n";
+import { htmlLang, LOCALE, t, type StringKey } from "../i18n";
 import { applyInteraction, initialMind, type BehaviorMind } from "../pet/behavior";
+import { personalityOf, shyWarmedUp } from "../pet/personality";
 import { nextWanderDelay, pickWanderAction } from "../pet/wander";
-import { loadState, newSession, saveState, sessionForPet } from "../storage";
+import {
+  atMilestone,
+  extendStay,
+  loadCustomName,
+  loadState,
+  newSession,
+  recordTraitInteraction,
+  saveCustomName,
+  saveState,
+  sessionForPet,
+} from "../storage";
 import type { FosterSession, ShelterPet } from "../types";
 import PixelPet from "./PixelPet";
+import { GroundCan } from "./CourtyardTools";
+import { GroundBall } from "./ThrowBall";
 
 interface SummonPayload {
   petId: string;
   name?: string;
   breedId?: string;
 }
+
+type DeskAction = "pet" | "feed" | "ball";
 
 function readSummonFromQuery(): SummonPayload | null {
   const params = new URLSearchParams(window.location.search);
@@ -70,6 +86,33 @@ function rosterPet(petId: string | null, customPets: ShelterPet[], summon: Summo
   return roster[0] ?? null;
 }
 
+function displayName(pet: ShelterPet, customName: string | null): string {
+  return customName || petName(pet);
+}
+
+function withName(name: string, line: string): string {
+  if (line.startsWith(`${name}：`) || line.startsWith(`${name}: `)) return line;
+  return LOCALE === "zh" ? `${name}：${line}` : `${name}: ${line}`;
+}
+
+function joyKey(pet: ShelterPet, session: FosterSession | null, action: DeskAction): StringKey {
+  const kind = personalityOf(pet);
+  if (kind === "shy" && !shyWarmedUp(session) && action === "pet") return "deskJoyShyWait";
+  if (kind === "playful") {
+    return action === "pet" ? "deskJoyPlayPet" : action === "feed" ? "deskJoyPlayFeed" : "deskJoyPlayBall";
+  }
+  if (kind === "quiet") {
+    return action === "pet" ? "deskJoyQuietPet" : action === "feed" ? "deskJoyQuietFeed" : "deskJoyQuietBall";
+  }
+  if (kind === "shy") {
+    return action === "pet" ? "deskJoyShyPet" : action === "feed" ? "deskJoyShyFeed" : "deskJoyShyBall";
+  }
+  if (kind === "cuddly" || kind === "gentle") {
+    return action === "pet" ? "deskJoyCuddlePet" : action === "feed" ? "deskJoyCuddleFeed" : "deskJoyCuddleBall";
+  }
+  return action === "pet" ? "deskJoySteadyPet" : action === "feed" ? "deskJoySteadyFeed" : "deskJoySteadyBall";
+}
+
 export default function WidgetApp() {
   const querySummon = readSummonFromQuery();
   const [customPets, setCustomPets] = useState<ShelterPet[]>(() => loadState().customPets);
@@ -84,6 +127,16 @@ export default function WidgetApp() {
     return sessionForPet(state.adoptedPets, petId);
   });
   const [mind, setMind] = useState<BehaviorMind>(initialMind);
+  const [customName, setCustomName] = useState<string | null>(() => {
+    const petId = querySummon?.petId ?? loadState().desktopPetId;
+    return petId ? loadCustomName(petId) : null;
+  });
+  const [namingOpen, setNamingOpen] = useState(false);
+  const [nameDraft, setNameDraft] = useState("");
+  const [actionOpen, setActionOpen] = useState(false);
+  const [bubble, setBubble] = useState<string | null>(null);
+  const [day5Open, setDay5Open] = useState(false);
+  const [prop, setProp] = useState<"ball" | "can" | null>(null);
   const drag = useRef<{
     startX: number;
     startY: number;
@@ -94,9 +147,11 @@ export default function WidgetApp() {
   } | null>(null);
   const mindRef = useRef(mind);
   const nextAtRef = useRef(Date.now() + 600 + Math.random() * 1400);
+  const nameInputRef = useRef<HTMLInputElement | null>(null);
   mindRef.current = mind;
 
   const pet = rosterPet(summon?.petId ?? null, customPets, summon);
+  const shownName = pet ? displayName(pet, customName) : "";
 
   useEffect(() => {
     document.documentElement.classList.add("desktop-pet");
@@ -108,24 +163,67 @@ export default function WidgetApp() {
   }, []);
 
   useEffect(() => {
+    if (!window.desktopPet?.setIgnoreMouse) return;
+    const interactive = (target: EventTarget | null) => {
+      const node = target instanceof Element ? target : null;
+      return Boolean(node?.closest(".desktop-speech, .desktop-action-box, .desktop-pet-hit"));
+    };
+    const onMove = (event: PointerEvent) => {
+      window.desktopPet?.setIgnoreMouse(!interactive(event.target));
+    };
+    const onLeave = () => window.desktopPet?.setIgnoreMouse(true);
+    window.desktopPet.setIgnoreMouse(true);
+    window.addEventListener("pointermove", onMove);
+    window.addEventListener("pointerleave", onLeave);
+    return () => {
+      window.removeEventListener("pointermove", onMove);
+      window.removeEventListener("pointerleave", onLeave);
+    };
+  }, []);
+
+  useEffect(() => {
+    if (!pet) return;
+    const stored = loadCustomName(pet.id);
+    setCustomName(stored);
+    const live = session ?? sessionForPet(loadState().adoptedPets, pet.id);
+    if (live && atMilestone(live)) setDay5Open(true);
+  }, [pet?.id]);
+
+  useEffect(() => {
+    if (namingOpen) nameInputRef.current?.focus();
+  }, [namingOpen]);
+
+  useEffect(() => {
     const stopSummon = window.desktopPet?.onDesktopPet?.((payload) => {
       if (!payload?.petId) return;
       setSummon(payload);
       const latest = loadState();
       setCustomPets(latest.customPets);
-      setSession(sessionForPet(latest.adoptedPets, payload.petId) ?? newSession(payload.petId));
+      const nextSession = sessionForPet(latest.adoptedPets, payload.petId) ?? newSession(payload.petId);
+      setSession(nextSession);
       saveState({ ...latest, desktopPetId: payload.petId });
       setMind(initialMind());
+      setCustomName(loadCustomName(payload.petId));
+      setNamingOpen(false);
+      setActionOpen(false);
+      setBubble(null);
+      setDay5Open(atMilestone(nextSession));
       nextAtRef.current = Date.now() + nextWanderDelay();
     });
     const stopCommand = window.desktopPet?.onPetCommand?.((command) => {
-      if (command === "pet" || command === "feed") interact(command);
+      if (command === "rename") {
+        setActionOpen(false);
+        setNamingOpen(true);
+        setNameDraft(customName ?? "");
+        return;
+      }
+      if (command === "pet" || command === "feed" || command === "ball") interact(command);
     });
     return () => {
       stopSummon?.();
       stopCommand?.();
     };
-  }, [session, pet]);
+  }, [session, pet, customName]);
 
   useEffect(() => {
     if (!pet) return;
@@ -138,7 +236,7 @@ export default function WidgetApp() {
       const stamp = Date.now();
       if (!drag.current && stamp >= nextAtRef.current) {
         const action = pickWanderAction(pet);
-        nextAtRef.current = stamp + nextWanderDelay();
+        nextAtRef.current = stamp + nextWanderDelay(pet);
         setMind((current) => ({
           ...current,
           state: action,
@@ -180,39 +278,173 @@ export default function WidgetApp() {
       desktopPetId: next.petId,
       adoptedPets: latest.adoptedPets.some((item) => item.petId === next.petId)
         ? latest.adoptedPets.map((item) => (item.petId === next.petId ? next : item))
-        : latest.adoptedPets,
+        : [...latest.adoptedPets, next],
     });
   }
 
-  function interact(kind: "pet" | "feed") {
-    const result = applyInteraction(mind, kind);
-    setMind(result.mind);
+  function speak(line: string) {
+    setBubble(withName(shownName || petName(pet!), line));
+  }
+
+  function interact(kind: DeskAction) {
+    if (!pet) return;
+    setActionOpen(false);
+    setNamingOpen(false);
+    const result = applyInteraction(mind, kind === "ball" ? "play" : kind);
+    setMind({ ...result.mind, state: "happy" });
     nextAtRef.current = Date.now() + 1800;
-    if (!result.accepted || !pet) return;
+    setProp(kind === "ball" ? "ball" : kind === "feed" ? "can" : null);
+    window.setTimeout(() => setProp(null), 900);
     const live = session ?? newSession(pet.id);
-    persistSession({
+    const next: FosterSession = {
       ...live,
       pets: live.pets + (kind === "pet" ? 1 : 0),
       feeds: live.feeds + (kind === "feed" ? 1 : 0),
-      trust: Math.min(100, live.trust + (kind === "pet" ? 3 : 4)),
+      plays: live.plays + (kind === "ball" ? 1 : 0),
+      trust: Math.min(100, live.trust + (kind === "pet" ? 3 : kind === "feed" ? 4 : 2)),
       hunger: kind === "feed" ? Math.max(0, live.hunger - 22) : live.hunger,
-    });
+    };
+    persistSession(next);
+    recordTraitInteraction(pet.traits);
+    speak(t(joyKey(pet, next, kind)));
+    if (atMilestone(next)) setDay5Open(true);
   }
+
+  function confirmName() {
+    if (!pet) return;
+    const saved = saveCustomName(pet.id, nameDraft);
+    if (!saved) return;
+    setCustomName(saved);
+    setNamingOpen(false);
+    setActionOpen(false);
+    setMind((current) => ({ ...current, state: "happy" }));
+    setBubble(t("deskNameDone", { name: saved }));
+    const live = session ?? sessionForPet(loadState().adoptedPets, pet.id);
+    if (live && atMilestone(live)) {
+      window.setTimeout(() => {
+        setBubble(null);
+        setDay5Open(true);
+      }, 1800);
+    }
+  }
+
+  function onPetClick() {
+    if (!pet) return;
+    if (!customName) {
+      setNamingOpen(true);
+      setActionOpen(false);
+      setDay5Open(false);
+      setBubble(null);
+      setNameDraft("");
+      return;
+    }
+    if (session && atMilestone(session) && !day5Open && !bubble) {
+      setDay5Open(true);
+      setActionOpen(false);
+      return;
+    }
+    if (day5Open && session && atMilestone(session)) {
+      setActionOpen((open) => !open);
+      return;
+    }
+    setActionOpen((open) => !open);
+    setNamingOpen(false);
+    setBubble(null);
+  }
+
+  function giveCan() {
+    if (!pet || !session) return;
+    const next = extendStay(session, shownName);
+    persistSession(next);
+    setDay5Open(false);
+    setActionOpen(false);
+    setMind((current) => ({ ...current, state: "happy" }));
+    speak(t("deskThankCan"));
+  }
+
+  const day5Line = useMemo(() => {
+    if (!session) return "";
+    return withName(
+      shownName,
+      t("deskDay5Ask", { days: session.maxDays, pets: session.pets, balls: session.plays }),
+    );
+  }, [session, shownName]);
 
   if (!pet) return null;
 
   const size = Math.min(132, Math.max(72, breedSpriteSize(pet.breedId, 108)));
+  const showDay5 = Boolean(day5Open && session && atMilestone(session) && customName);
 
   return (
     <div
       className="widget-root"
+      data-testid="desktop-pet-root"
       onContextMenu={(event) => {
         event.preventDefault();
         window.desktopPet?.showPetMenu();
       }}
     >
+      {(namingOpen || bubble || showDay5) && (
+        <div className="desktop-speech" data-testid="desktop-speech">
+          {namingOpen ? (
+            <>
+              <p data-testid="desktop-name-ask">{t("deskNameAsk")}</p>
+              <form
+                className="desktop-name-form"
+                onSubmit={(event) => {
+                  event.preventDefault();
+                  confirmName();
+                }}
+              >
+                <input
+                  ref={nameInputRef}
+                  data-testid="desktop-name-input"
+                  value={nameDraft}
+                  maxLength={12}
+                  placeholder={t("deskNamePlaceholder")}
+                  onChange={(event) => setNameDraft(event.target.value)}
+                />
+                <button className="primary" type="submit" data-testid="desktop-name-save">
+                  {t("deskNameSave")}
+                </button>
+              </form>
+            </>
+          ) : showDay5 ? (
+            <>
+              <p data-testid="desktop-day5-ask">{day5Line}</p>
+              <button className="primary" type="button" data-testid="desktop-day5-can" onClick={giveCan}>
+                {t("deskDay5Can")}
+              </button>
+            </>
+          ) : (
+            <p data-testid="desktop-happy-bubble">{bubble}</p>
+          )}
+        </div>
+      )}
+
+      {actionOpen && customName && (
+        <div className="desktop-action-box" data-testid="desktop-action-box">
+          <button type="button" data-testid="desktop-act-pet" onClick={() => interact("pet")}>{t("petPat")}</button>
+          <button type="button" data-testid="desktop-act-feed" onClick={() => interact("feed")}>{t("feed")}</button>
+          <button type="button" data-testid="desktop-act-ball" onClick={() => interact("ball")}>{t("throwBall")}</button>
+          <button
+            type="button"
+            className="desktop-rename"
+            data-testid="desktop-act-rename"
+            onClick={() => {
+              setActionOpen(false);
+              setNamingOpen(true);
+              setNameDraft(customName);
+            }}
+          >
+            {t("deskRename")}
+          </button>
+        </div>
+      )}
+
       <div
         className="desktop-pet-hit"
+        data-testid="desktop-pet-body"
         onPointerDown={(event) => {
           if (event.button !== 0) return;
           (event.currentTarget as HTMLElement).setPointerCapture?.(event.pointerId);
@@ -242,19 +474,22 @@ export default function WidgetApp() {
         onPointerUp={() => {
           const current = drag.current;
           drag.current = null;
-          nextAtRef.current = Date.now() + nextWanderDelay();
-          if (current && !current.moved) interact("pet");
+          nextAtRef.current = Date.now() + nextWanderDelay(pet);
+          if (current && !current.moved) onPetClick();
         }}
       >
         <span className="desktop-pet-shadow" />
+        {prop === "ball" && <GroundBall x={62} y={18} bouncing />}
+        {prop === "can" && <GroundCan x={62} y={18} bouncing />}
         <PixelPet
           breedId={pet.breedId}
           state={mind.state}
           facing={mind.facing}
           x={50}
           size={size}
-          bubble={mind.bubble}
+          bubble={null}
           widget
+          personality={personalityOf(pet)}
           onPat={() => undefined}
           onDrag={() => undefined}
         />

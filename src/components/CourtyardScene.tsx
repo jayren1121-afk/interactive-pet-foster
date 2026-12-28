@@ -3,8 +3,11 @@ import { courtyardImageUrl, type CourtyardStyle } from "../courtyard";
 import { breedSpriteSize } from "../data/breedScale";
 import { poseFor } from "../pet/behavior";
 import { spriteUrl } from "../pet/sprites";
+import { personalityOf } from "../pet/personality";
 import {
   decideWander,
+  personalityChaseSpeed,
+  personalityWalkSpeed,
   reachedBall,
   resumeWander,
   startWander,
@@ -76,7 +79,7 @@ export default function CourtyardScene({ pets, style, ball = null, chaserId = nu
       setCritters((list) =>
         list.map((critter) => {
           if (liveBall && chaser === critter.pet.id) {
-            const moved = stepChase(critter, liveBall.x, liveBall.y, dt);
+            const moved = stepChase(critter, liveBall.x, liveBall.y, dt, personalityChaseSpeed(critter.pet));
             if (!caughtRef.current && reachedBall(moved, liveBall.x, liveBall.y)) {
               caughtRef.current = true;
               queueMicrotask(() => onCatchRef.current?.());
@@ -92,7 +95,7 @@ export default function CourtyardScene({ pets, style, ball = null, chaserId = nu
             ? { ...critter, ...resumeWander(critter, critter.x, critter.y) }
             : critter;
           const decided = decideWander(pose, pose.pet, stamp);
-          const moved = stepWander(decided, dt);
+          const moved = stepWander(decided, dt, personalityWalkSpeed(critter.pet));
           return { ...critter, ...moved };
         }),
       );
@@ -119,6 +122,7 @@ export default function CourtyardScene({ pets, style, ball = null, chaserId = nu
             key={c.pet.id}
             className={`yard-critter-wrap ${c.state === "walk" ? "walking" : ""}`}
             data-testid={`preview-pet-${c.pet.id}`}
+            data-personality={personalityOf(c.pet)}
             data-state={c.state}
             data-facing={c.facing}
             data-x={c.x.toFixed(2)}

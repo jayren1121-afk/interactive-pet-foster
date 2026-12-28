@@ -17,6 +17,7 @@ interface Props {
   selected?: boolean;
   testId?: string;
   dragEnabled?: boolean;
+  personality?: string;
   onPat: () => void;
   onDrag: (x: number, y?: number) => void;
   onDragStart?: () => void;
@@ -24,7 +25,7 @@ interface Props {
 }
 
 export default function PixelPet({
-  breedId, state, facing, x, y, size = 128, bubble = null, widget, ambient, selected, testId, dragEnabled = true, onPat, onDrag, onDragStart, onDragEnd,
+  breedId, state, facing, x, y, size = 128, bubble = null, widget, ambient, selected, testId, dragEnabled = true, personality, onPat, onDrag, onDragStart, onDragEnd,
 }: Props) {
   const pose = poseFor(state);
   const [hearts, setHearts] = useState<number[]>([]);
@@ -35,12 +36,14 @@ export default function PixelPet({
 
   useEffect(() => {
     if (state === "happy") {
-      const id = Date.now();
-      setHearts((h) => [...h.slice(-4), id]);
-      const timer = window.setTimeout(() => setHearts((h) => h.filter((n) => n !== id)), 900);
+      const stamp = Date.now();
+      const count = personality === "cuddly" || personality === "gentle" ? 3 : 1;
+      const ids = Array.from({ length: count }, (_, i) => stamp + i);
+      setHearts((h) => [...h.slice(-4), ...ids]);
+      const timer = window.setTimeout(() => setHearts((h) => h.filter((n) => !ids.includes(n))), 1100);
       return () => window.clearTimeout(timer);
     }
-  }, [state]);
+  }, [state, personality]);
 
   const cls = [
     "pixel-pet",
@@ -68,6 +71,7 @@ export default function PixelPet({
         data-testid={testId}
         data-selected={selected ? "true" : "false"}
         data-state={state}
+        data-personality={personality ?? ""}
         data-facing={facing}
         data-x={x.toFixed(2)}
         data-y={y == null ? "" : y.toFixed(2)}
