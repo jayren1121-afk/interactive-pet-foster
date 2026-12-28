@@ -40,6 +40,7 @@ import CourtyardScene from "./CourtyardScene";
 import DesktopSummonModal from "./DesktopSummonModal";
 import FarewellModal from "./FarewellModal";
 import PixelPet from "./PixelPet";
+import WebPetMenu from "./WebPetMenu";
 import { GroundCan, HeldCan, HeldHand } from "./CourtyardTools";
 import { CatchSparkle, GroundBall, HeldBall } from "./ThrowBall";
 
@@ -66,6 +67,12 @@ interface Props {
   onSession: (session: FosterSession) => void;
   onGraduate: (breedId: string) => void;
   onReleasePet: (petId: string) => void;
+  webPetId: string;
+  webPetHidden: boolean;
+  webPetChoices: ShelterPet[];
+  defaultWebPetId: string;
+  onWebPetChange: (petId: string) => void;
+  onWebPetHidden: (hidden: boolean) => void;
 }
 
 const MAX_COURTYARD_PETS = 5;
@@ -92,6 +99,7 @@ function syncMind(mind: BehaviorMind, wander: WanderPose): BehaviorMind {
 export default function CourtyardHome({
   roster, adoptedPets, focusedPetId, desktopPetId, prefs,
   onSavePrefs, onFoster, onFocusPet, onDesktopPet, onClearDesktopPet, onSession, onGraduate, onReleasePet,
+  webPetId, webPetHidden, webPetChoices, defaultWebPetId, onWebPetChange, onWebPetHidden,
 }: Props) {
   const [live, setLive] = useState<Record<string, LivePet>>({});
   const [fast, setFast] = useState(false);
@@ -102,6 +110,9 @@ export default function CourtyardHome({
   const [toast, setToast] = useState<string | null>(null);
   const [installPetName, setInstallPetName] = useState<string | null>(null);
   const [desktopPickerOpen, setDesktopPickerOpen] = useState(false);
+  const [webPetMenuOpen, setWebPetMenuOpen] = useState(false);
+  const [webPetMenuAnchor, setWebPetMenuAnchor] = useState({ right: 24, bottom: 88 });
+  const webPetButtonRef = useRef<HTMLButtonElement | null>(null);
   const [activeTool, setActiveTool] = useState<YardTool>("none");
   const [heldCursor, setHeldCursor] = useState<{ x: number; y: number } | null>(null);
   const [groundItem, setGroundItem] = useState<GroundItem | null>(null);
@@ -737,40 +748,72 @@ export default function CourtyardHome({
         {groundItem?.kind === "can" && <GroundCan x={groundItem.x} y={groundItem.y} bouncing={itemBounce} />}
         {sparkle && <CatchSparkle x={sparkle.x} y={sparkle.y} />}
         {toast && <p className="yard-toast" data-testid="desktop-toast">{toast}</p>}
-        {active && focusedPet && (
-          <div className="yard-desktop-actions">
-            {desktopPetId && (
-              <button
-                type="button"
-                className="yard-desktop-return"
-                data-testid="btn-return-desktop"
-                onPointerDown={(event) => event.stopPropagation()}
-                onClick={(event) => {
-                  event.stopPropagation();
-                  returnDesktopPet();
-                }}
-              >
-                {t("returnToYard")}
-              </button>
-            )}
+        <div className="yard-desktop-actions">
+          {desktopPetId && active && focusedPet && (
             <button
               type="button"
-              className="yard-desktop-btn"
-              data-testid="btn-desktop-pet"
+              className="yard-desktop-return"
+              data-testid="btn-return-desktop"
               onPointerDown={(event) => event.stopPropagation()}
               onClick={(event) => {
                 event.stopPropagation();
-                setDesktopPickerOpen(true);
+                returnDesktopPet();
+              }}
+            >
+              {t("returnToYard")}
+            </button>
+          )}
+          <div className="yard-companion-btns">
+            <button
+              ref={webPetButtonRef}
+              type="button"
+              className="yard-desktop-btn yard-web-pet-btn"
+              data-testid="btn-web-pet"
+              aria-expanded={webPetMenuOpen}
+              onPointerDown={(event) => event.stopPropagation()}
+              onClick={(event) => {
+                event.stopPropagation();
+                const rect = webPetButtonRef.current?.getBoundingClientRect();
+                if (rect) {
+                  setWebPetMenuAnchor({
+                    right: Math.max(12, window.innerWidth - rect.right),
+                    bottom: Math.max(12, window.innerHeight - rect.top + 10),
+                  });
+                }
+                setWebPetMenuOpen((open) => !open);
               }}
             >
               <svg className="yard-desktop-icon" viewBox="0 0 24 24" aria-hidden="true">
-                <rect x="3" y="4" width="18" height="12" rx="2" fill="none" stroke="currentColor" strokeWidth="2" />
-                <path d="M8 20h8M12 16v4" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" />
+                <ellipse cx="12" cy="15.2" rx="4.1" ry="3.3" fill="currentColor" />
+                <circle cx="7.2" cy="10.2" r="1.7" fill="currentColor" />
+                <circle cx="10.4" cy="7.6" r="1.7" fill="currentColor" />
+                <circle cx="13.6" cy="7.6" r="1.7" fill="currentColor" />
+                <circle cx="16.8" cy="10.2" r="1.7" fill="currentColor" />
+                <path d="M18.6 4.2l.5 1.4 1.4.5-1.4.5-.5 1.4-.5-1.4-1.4-.5 1.4-.5z" fill="currentColor" />
               </svg>
-              {desktopPetId === focusedPet.id ? t("onDesktop") : t("sendToDesktop")}
+              {t("webPetButton")}
             </button>
+            {active && focusedPet && (
+              <button
+                type="button"
+                className="yard-desktop-btn"
+                data-testid="btn-desktop-pet"
+                onPointerDown={(event) => event.stopPropagation()}
+                onClick={(event) => {
+                  event.stopPropagation();
+                  setWebPetMenuOpen(false);
+                  setDesktopPickerOpen(true);
+                }}
+              >
+                <svg className="yard-desktop-icon" viewBox="0 0 24 24" aria-hidden="true">
+                  <rect x="3" y="4" width="18" height="12" rx="2" fill="none" stroke="currentColor" strokeWidth="2" />
+                  <path d="M8 20h8M12 16v4" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" />
+                </svg>
+                {desktopPetId === focusedPet.id ? t("onDesktop") : t("sendToDesktop")}
+              </button>
+            )}
           </div>
-        )}
+        </div>
       </div>
       {activeTool === "pet" && heldCursor && <HeldHand x={heldCursor.x} y={heldCursor.y} stroking={stroking} />}
       {activeTool === "feed" && heldCursor && !groundItem && <HeldCan x={heldCursor.x} y={heldCursor.y} />}
@@ -873,6 +916,18 @@ export default function CourtyardHome({
         )}
       </footer>
 
+      {webPetMenuOpen && (
+        <WebPetMenu
+          pets={webPetChoices}
+          defaultPetId={defaultWebPetId}
+          selectedPetId={webPetId}
+          hidden={webPetHidden}
+          anchor={webPetMenuAnchor}
+          onSelect={onWebPetChange}
+          onHidden={onWebPetHidden}
+          onClose={() => setWebPetMenuOpen(false)}
+        />
+      )}
       {desktopPickerOpen && (
         <DesktopSummonModal
           pets={summonPets}

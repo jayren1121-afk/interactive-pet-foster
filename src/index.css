@@ -767,6 +767,14 @@ table.weights td, table.weights th { border-bottom: 1px solid var(--line); paddi
   align-items: flex-end;
   gap: 8px;
 }
+.yard-companion-btns {
+  display: flex;
+  flex-direction: row;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 8px;
+  flex-wrap: wrap;
+}
 .yard-desktop-btn,
 .yard-desktop-return {
   display: inline-flex;
@@ -787,6 +795,11 @@ table.weights td, table.weights th { border-bottom: 1px solid var(--line); paddi
 }
 .yard-desktop-btn:hover {
   filter: brightness(1.05);
+}
+.yard-web-pet-btn {
+  color: #3c3028;
+  background: linear-gradient(180deg, #fffaf2 0%, #ffe7c4 100%);
+  border-color: #fff4e4;
 }
 .yard-desktop-icon {
   width: 18px;
@@ -1110,6 +1123,15 @@ table.weights td, table.weights th { border-bottom: 1px solid var(--line); paddi
     justify-content: center;
     flex-wrap: wrap;
   }
+  .yard-desktop-actions {
+    right: 10px;
+    bottom: 10px;
+    max-width: calc(100% - 20px);
+  }
+  .yard-desktop-btn {
+    padding: 9px 12px;
+    font-size: 13px;
+  }
 }
 
 .web-pet-layer {
@@ -1217,4 +1239,57 @@ table.weights td, table.weights th { border-bottom: 1px solid var(--line); paddi
 .web-pet-place > .throw-ball,
 .web-pet-place > .food-can {
   display: none;
+}
+.web-pet-menu {
+  position: fixed;
+  z-index: 50;
+  width: min(300px, calc(100vw - 24px));
+  max-height: min(70vh, 480px);
+  overflow: auto;
+  padding: 12px;
+  border: 3px solid #3c3028;
+  border-radius: 18px;
+  background: #fffaf2;
+  box-shadow: 0 16px 36px rgba(60, 40, 20, 0.24);
+  pointer-events: auto;
+}
+.web-pet-menu-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  margin-bottom: 6px;
+}
+.web-pet-menu-head strong {
+  font-size: 18px;
+}
+.web-pet-menu-lead,
+.web-pet-menu-choose {
+  margin: 0 0 8px;
+  color: #6d5646;
+  font-size: 13px;
+  font-weight: 700;
+}
+.web-pet-menu-toggle {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 8px;
+  margin-bottom: 10px;
+}
+.web-pet-menu-toggle button {
+  border: 2px solid #ead9c4;
+  background: #fff;
+  border-radius: 999px;
+  padding: 8px 10px;
+  font-weight: 800;
+  cursor: pointer;
+}
+.web-pet-menu-toggle button.picked {
+  border-color: #c4653d;
+  background: #fff6ea;
+  color: #9a4a2c;
+}
+.web-pet-menu-list {
+  display: grid;
+  gap: 8px;
 }

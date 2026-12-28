@@ -6,6 +6,7 @@ import { SEED_ROSTER } from "../data/roster";
 import { htmlLang, t, type StringKey } from "../i18n";
 import { applyInteraction, initialMind, type BehaviorMind } from "../pet/behavior";
 import { personalityOf, shyWarmedUp } from "../pet/personality";
+import { desktopRoamBox, desktopRoamSpeed, pickRoamTarget, stepToward } from "../pet/roam";
 import { nextWanderDelay, pickWanderAction } from "../pet/wander";
 import {
   atMilestone,
@@ -147,9 +148,12 @@ export default function WidgetApp() {
   } | null>(null);
   const mindRef = useRef(mind);
   const nextAtRef = useRef(Date.now() + 600 + Math.random() * 1400);
+  const roamTargetRef = useRef<{ x: number; y: number } | null>(null);
   const nameInputRef = useRef<HTMLInputElement | null>(null);
   const chaseBusyRef = useRef(false);
+  const sessionRef = useRef(session);
   mindRef.current = mind;
+  sessionRef.current = session;
 
   const pet = rosterPet(summon?.petId ?? null, customPets, summon);
   const shownName = pet ? displayName(pet, customName) : "";
@@ -209,6 +213,7 @@ export default function WidgetApp() {
       setActionOpen(false);
       setBubble(null);
       setDay5Open(atMilestone(nextSession));
+      roamTargetRef.current = null;
       nextAtRef.current = Date.now() + nextWanderDelay();
     });
     const stopCommand = window.desktopPet?.onPetCommand?.((command) => {
@@ -224,6 +229,7 @@ export default function WidgetApp() {
     const stopChase = window.desktopPet?.onDesktopChase?.((payload) => {
       if (payload.phase === "placing" || payload.phase === "waiting") {
         chaseBusyRef.current = true;
+        roamTargetRef.current = null;
         setActionOpen(false);
         setNamingOpen(false);
         setProp(null);
@@ -243,6 +249,7 @@ export default function WidgetApp() {
         return;
       }
       chaseBusyRef.current = false;
+      roamTargetRef.current = null;
       nextAtRef.current = Date.now() + nextWanderDelay(pet ?? undefined);
       if (payload.phase === "arrived") {
         celebrateChase(payload.mode === "treat" ? "feed" : "ball");
@@ -264,29 +271,42 @@ export default function WidgetApp() {
       const dt = Math.min(0.05, (now - last) / 1000);
       last = now;
       const stamp = Date.now();
-      if (!drag.current && !chaseBusyRef.current && stamp >= nextAtRef.current) {
+      if (!drag.current && !chaseBusyRef.current && !roamTargetRef.current && stamp >= nextAtRef.current) {
         const action = pickWanderAction(pet);
-        nextAtRef.current = stamp + nextWanderDelay(pet);
-        setMind((current) => ({
-          ...current,
-          state: action,
-          facing: action === "walk" ? (Math.random() < 0.5 ? 1 : -1) : current.facing,
-        }));
+        if (action === "walk") {
+          roamTargetRef.current = { x: Number.NaN, y: Number.NaN };
+          setMind((current) => ({ ...current, state: "walk" }));
+        } else {
+          nextAtRef.current = stamp + nextWanderDelay(pet);
+          setMind((current) => ({ ...current, state: action }));
+        }
       }
-      const current = mindRef.current;
-      if (!drag.current && !chaseBusyRef.current && !moving && current.state === "walk" && window.desktopPet) {
+      if (!drag.current && !chaseBusyRef.current && !moving && roamTargetRef.current && window.desktopPet) {
         moving = true;
-        window.desktopPet.getPetWindowBounds().then((bounds) => {
-          const step = current.facing * 90 * dt;
-          return window.desktopPet?.movePetWindow(
-            Math.round(bounds.x + step),
-            Math.round(bounds.y),
-            current.facing,
-          );
-        }).then((result) => {
-          if (!result) return;
-          if (result.hitLeft || result.hitRight) {
-            setMind((m) => ({ ...m, facing: result.facing }));
+        Promise.all([
+          window.desktopPet.getPetWindowBounds(),
+          window.desktopPet.getScreenWorkArea(),
+        ]).then(([bounds, work]) => {
+          const box = desktopRoamBox(work, bounds.width, bounds.height);
+          if (!Number.isFinite(roamTargetRef.current?.x) || !Number.isFinite(roamTargetRef.current?.y)) {
+            roamTargetRef.current = pickRoamTarget(bounds.x, bounds.y, box);
+          }
+          const target = roamTargetRef.current;
+          if (!target) return null;
+          const speed = desktopRoamSpeed(personalityOf(pet), shyWarmedUp(sessionRef.current));
+          const stepped = stepToward(bounds.x, bounds.y, target.x, target.y, speed * dt, box);
+          return window.desktopPet?.movePetWindow(stepped.x, stepped.y, stepped.facing).then((result) => ({
+            result,
+            stepped,
+          }));
+        }).then((payload) => {
+          const moved = payload?.result;
+          if (!moved) return;
+          setMind((m) => ({ ...m, state: "walk", facing: moved.facing }));
+          if (payload.stepped.arrived) {
+            roamTargetRef.current = null;
+            nextAtRef.current = Date.now() + nextWanderDelay(pet);
+            setMind((m) => ({ ...m, state: "sit" }));
           }
         }).catch(() => undefined).finally(() => {
           moving = false;
@@ -538,6 +558,7 @@ export default function WidgetApp() {
         onPointerUp={() => {
           const current = drag.current;
           drag.current = null;
+          roamTargetRef.current = null;
           nextAtRef.current = Date.now() + nextWanderDelay(pet);
           if (current?.moved) window.desktopPet?.clampPetWindow();
           if (current && !current.moved) onPetClick();

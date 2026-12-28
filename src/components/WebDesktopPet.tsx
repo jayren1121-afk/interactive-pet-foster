@@ -4,6 +4,7 @@ import { petName } from "../data/display";
 import { htmlLang, t, type StringKey } from "../i18n";
 import { applyInteraction, initialMind, type BehaviorMind } from "../pet/behavior";
 import { chaseSpeedFor, personalityOf, shyHesitateMs, shyWarmedUp, walkSpeedFor } from "../pet/personality";
+import { pickRoamTarget, stepToward, viewportRoamBox } from "../pet/roam";
 import { nextWanderDelay, pickWanderAction } from "../pet/wander";
 import {
   atMilestone,
@@ -24,12 +25,13 @@ type PlaceMode = "ball" | "treat" | null;
 const PAD = 12;
 const CATCH_PX = 14;
 const CHASE_TIMEOUT_MS = 6000;
-const HIDE_KEY = "interactive-pet-web-hidden";
 const SESSION_KEY = "interactive-pet-web-sessions";
 
 interface Props {
   pet: ShelterPet;
   session: FosterSession | null;
+  hidden: boolean;
+  onHiddenChange: (hidden: boolean) => void;
   onSession: (session: FosterSession) => void;
 }
 
@@ -97,9 +99,8 @@ function clampPoint(x: number, y: number) {
   };
 }
 
-export default function WebDesktopPet({ pet, session, onSession }: Props) {
+export default function WebDesktopPet({ pet, session, hidden, onHiddenChange, onSession }: Props) {
   const size = Math.min(132, Math.max(72, breedSpriteSize(pet.breedId, 108)));
-  const [hidden, setHidden] = useState(() => localStorage.getItem(HIDE_KEY) === "1");
   const [customName, setCustomName] = useState<string | null>(() => loadCustomName(pet.id));
   const [localSession, setLocalSession] = useState<FosterSession>(() => session ?? loadLocalSession(pet.id));
   const [mind, setMind] = useState<BehaviorMind>(initialMind);
@@ -120,6 +121,7 @@ export default function WebDesktopPet({ pet, session, onSession }: Props) {
   const petRef = useRef(pet);
   const nextAtRef = useRef(Date.now() + 700);
   const chaseRef = useRef<{ x: number; y: number; mode: "ball" | "treat"; until: number; readyAt: number } | null>(null);
+  const roamTargetRef = useRef<{ x: number; y: number } | null>(null);
   const dragRef = useRef<{ startX: number; startY: number; originX: number; originY: number; moved: boolean } | null>(null);
   const busyRef = useRef(false);
 
@@ -147,6 +149,7 @@ export default function WebDesktopPet({ pet, session, onSession }: Props) {
     setPlaceMode(null);
     setDropped(null);
     chaseRef.current = null;
+    roamTargetRef.current = null;
     busyRef.current = false;
     setDay5Open(Boolean(loadCustomName(pet.id) && atMilestone(nextSession)));
     setPos((current) => clampPos(current.x, current.y, size));
@@ -206,27 +209,37 @@ export default function WebDesktopPet({ pet, session, onSession }: Props) {
             setMind((current) => ({ ...current, state: "walk", facing }));
           }
         }
-      } else if (!dragRef.current && !busyRef.current && !placeMode && Date.now() >= nextAtRef.current) {
+      } else if (!dragRef.current && !busyRef.current && !placeMode && !roamTargetRef.current && Date.now() >= nextAtRef.current) {
         const action = pickWanderAction(currentPet);
-        nextAtRef.current = Date.now() + nextWanderDelay(currentPet);
-        setMind((current) => ({
-          ...current,
-          state: action,
-          facing: action === "walk" ? (Math.random() < 0.5 ? 1 : -1) : current.facing,
-        }));
-      } else if (!dragRef.current && !busyRef.current && mindRef.current.state === "walk") {
-        const speed = walkSpeedFor(currentPet, currentSession) * 8;
-        const facing = mindRef.current.facing;
-        const drift = Math.sin(now / 700) * 18 * dt;
-        const next = clampPos(
-          posRef.current.x + facing * speed * dt,
-          posRef.current.y + drift,
-          sizeRef.current,
-        );
-        if (next.hitLeft || next.hitRight) {
-          setMind((current) => ({ ...current, facing: next.hitLeft ? 1 : -1 }));
+        if (action === "walk") {
+          roamTargetRef.current = pickRoamTarget(posRef.current.x, posRef.current.y, viewportRoamBox(sizeRef.current));
+          setMind((current) => ({
+            ...current,
+            state: "walk",
+            facing: roamTargetRef.current && roamTargetRef.current.x < posRef.current.x ? -1 : 1,
+          }));
+        } else {
+          nextAtRef.current = Date.now() + nextWanderDelay(currentPet);
+          setMind((current) => ({ ...current, state: action }));
         }
-        setPos(next);
+      } else if (!dragRef.current && !busyRef.current && roamTargetRef.current) {
+        const speed = Math.max(70, walkSpeedFor(currentPet, currentSession) * 12);
+        const box = viewportRoamBox(sizeRef.current);
+        const stepped = stepToward(
+          posRef.current.x,
+          posRef.current.y,
+          roamTargetRef.current.x,
+          roamTargetRef.current.y,
+          speed * dt,
+          box,
+        );
+        setPos(clampPos(stepped.x, stepped.y, sizeRef.current));
+        setMind((current) => ({ ...current, state: "walk", facing: stepped.facing }));
+        if (stepped.arrived || (stepped.hitEdge && Math.hypot(stepped.x - roamTargetRef.current.x, stepped.y - roamTargetRef.current.y) > 24)) {
+          roamTargetRef.current = null;
+          nextAtRef.current = Date.now() + nextWanderDelay(currentPet);
+          setMind((current) => ({ ...current, state: "sit" }));
+        }
       }
       frame = window.requestAnimationFrame(tick);
     };
@@ -248,6 +261,7 @@ export default function WebDesktopPet({ pet, session, onSession }: Props) {
     setPlaceMode(null);
     setDropped(null);
     chaseRef.current = null;
+    roamTargetRef.current = null;
     busyRef.current = false;
     nextAtRef.current = Date.now() + nextWanderDelay(pet);
   }
@@ -358,12 +372,18 @@ export default function WebDesktopPet({ pet, session, onSession }: Props) {
   }
 
   function setHiddenState(next: boolean) {
-    setHidden(next);
-    localStorage.setItem(HIDE_KEY, next ? "1" : "0");
+    onHiddenChange(next);
     setActionOpen(false);
     setNamingOpen(false);
     cancelPlacement();
   }
+
+  useEffect(() => {
+    if (!hidden) return;
+    setActionOpen(false);
+    setNamingOpen(false);
+    cancelPlacement();
+  }, [hidden]);
 
   const day5Line = useMemo(
     () => withName(shownName, t("deskDay5Ask", { days: liveSession.maxDays, pets: liveSession.pets, balls: liveSession.plays })),
@@ -513,6 +533,7 @@ export default function WebDesktopPet({ pet, session, onSession }: Props) {
           onPointerUp={() => {
             const current = dragRef.current;
             dragRef.current = null;
+            roamTargetRef.current = null;
             nextAtRef.current = Date.now() + nextWanderDelay(pet);
             if (current && !current.moved) onPetClick();
           }}

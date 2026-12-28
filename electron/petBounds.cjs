@@ -107,6 +107,49 @@ function desktopChaseSpeed(personality, warmed) {
   return 480;
 }
 
+function desktopRoamSpeed(personality, warmed) {
+  if (personality === "playful") return 240;
+  if (personality === "quiet") return 110;
+  if (personality === "shy") return warmed ? 170 : 120;
+  if (personality === "cuddly" || personality === "gentle") return 150;
+  return 165;
+}
+
+function pickDesktopRoamTarget(x, y, workArea, winW = WIN_W, winH = WIN_H, random = Math.random) {
+  const limits = workAreaLimits(workArea, winW, winH);
+  const spanX = Math.max(1, limits.maxX - limits.minX);
+  const spanY = Math.max(1, limits.maxY - limits.minY);
+  const minDist = Math.max(96, Math.hypot(spanX, spanY) * 0.36);
+  for (let i = 0; i < 14; i += 1) {
+    const tx = Math.round(limits.minX + random() * spanX);
+    const ty = Math.round(limits.minY + random() * spanY);
+    if (Math.hypot(tx - x, ty - y) >= minDist) return { x: tx, y: ty };
+  }
+  return {
+    x: x < (limits.minX + limits.maxX) / 2 ? limits.maxX : limits.minX,
+    y: y < (limits.minY + limits.maxY) / 2 ? limits.maxY : limits.minY,
+  };
+}
+
+function stepPetToward(x, y, targetX, targetY, stepPx, workArea, winW = WIN_W, winH = WIN_H) {
+  const dx = Number(targetX) - Number(x);
+  const dy = Number(targetY) - Number(y);
+  const dist = Math.hypot(dx, dy);
+  const facing = dx < 0 ? -1 : 1;
+  if (dist <= Math.max(Number(stepPx) || 0, 1.5)) {
+    const arrived = clampPetPosition(targetX, targetY, workArea, winW, winH);
+    return { ...arrived, arrived: true, facing };
+  }
+  const next = clampPetPosition(
+    Number(x) + (dx / dist) * stepPx,
+    Number(y) + (dy / dist) * stepPx,
+    workArea,
+    winW,
+    winH,
+  );
+  return { ...next, arrived: false, facing };
+}
+
 module.exports = {
   WIN_W,
   WIN_H,
@@ -125,4 +168,7 @@ module.exports = {
   petSpriteCenter,
   petWindowTargetForScreenPoint,
   desktopChaseSpeed,
+  desktopRoamSpeed,
+  pickDesktopRoamTarget,
+  stepPetToward,
 };

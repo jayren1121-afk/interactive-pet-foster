@@ -13,6 +13,9 @@ const {
   petSpriteCenter,
   petWindowTargetForScreenPoint,
   desktopChaseSpeed,
+  desktopRoamSpeed,
+  pickDesktopRoamTarget,
+  stepPetToward,
 } = require("./petBounds.cjs");
 
 function assertInside(pos, workArea) {
@@ -138,6 +141,43 @@ for (const display of targetDisplays) {
 
 assert.ok(desktopChaseSpeed("playful", true) > desktopChaseSpeed("quiet", true));
 assert.ok(desktopChaseSpeed("shy", true) > desktopChaseSpeed("quiet", true));
+assert.ok(desktopRoamSpeed("playful", true) > desktopRoamSpeed("quiet", true));
+
+for (const display of displays) {
+  const { workArea } = display;
+  const limits = workAreaLimits(workArea);
+  const startX = Math.round((limits.minX + limits.maxX) / 2);
+  const startY = limits.maxY;
+  let seed = 0.17;
+  const random = () => {
+    seed = (seed * 7.13) % 1;
+    return seed;
+  };
+  const seen = { left: false, right: false, top: false, bottom: false };
+  for (let i = 0; i < 24; i += 1) {
+    const target = pickDesktopRoamTarget(startX, startY, workArea, WIN_W, WIN_H, random);
+    assert.ok(target.x >= limits.minX && target.x <= limits.maxX, `${display.name} roam target x`);
+    assert.ok(target.y >= limits.minY && target.y <= limits.maxY, `${display.name} roam target y`);
+    if (target.x <= limits.minX + (limits.maxX - limits.minX) * 0.2) seen.left = true;
+    if (target.x >= limits.minX + (limits.maxX - limits.minX) * 0.8) seen.right = true;
+    if (target.y <= limits.minY + (limits.maxY - limits.minY) * 0.2) seen.top = true;
+    if (target.y >= limits.minY + (limits.maxY - limits.minY) * 0.8) seen.bottom = true;
+  }
+  assert.ok(seen.left && seen.right && seen.top && seen.bottom, `${display.name} roam targets span the workArea`);
+
+  const far = { x: limits.minX, y: limits.minY };
+  let x = limits.maxX;
+  let y = limits.maxY;
+  for (let i = 0; i < 800; i += 1) {
+    const stepped = stepPetToward(x, y, far.x, far.y, 18, workArea);
+    assertInside(stepped, workArea);
+    x = stepped.x;
+    y = stepped.y;
+    if (stepped.arrived) break;
+  }
+  assert.strictEqual(x, limits.minX, `${display.name} roam reaches left edge`);
+  assert.strictEqual(y, limits.minY, `${display.name} roam reaches top edge`);
+}
 
 console.log("pet bounds clamp and bounce checks passed");
 console.log("desktop target coordinate conversion and clamp checks passed");
