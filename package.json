@@ -13,12 +13,12 @@
     "desktop": "node electron/dev.cjs",
     "desktop:preview": "npm run build && electron .",
     "desktop:build": "npm run build && electron-builder --win --x64",
-    "desktop:pack": "npm run build && npx --yes @electron/packager . FurEver --platform=win32 --arch=x64 --out=release-win --overwrite --asar=false --ignore=\"^/(ml|release-win|node_modules/\\.cache|.*\\.tar\\.gz|.*\\.zip)\"",
+    "desktop:pack": "npm run build && npx --yes @electron/packager . InteractivePet --platform=win32 --arch=x64 --out=release-win-en --overwrite --asar=false --ignore=\"^/(ml|release-win|release-win-en|node_modules/\\.cache|.*\\.tar\\.gz|.*\\.zip)\"",
     "ml": "python3 ml/train_models.py"
   },
   "build": {
     "appId": "my.petfinder.furever.foster",
-    "productName": "FurEver Interactive Pet",
+    "productName": "Interactive Pet",
     "directories": {
       "output": "release"
     },

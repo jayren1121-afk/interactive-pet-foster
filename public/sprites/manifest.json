@@ -16,8 +16,7 @@
       "id": "dog_01_mixed_breed",
       "species": "dog",
       "name_en": "Mixed Breed",
-      "name_zh": "米克斯",
-      "default_coat": "棕白雙色短毛，白色胸口與腳掌",
+      "default_coat": "Brown-and-white short coat with a white chest and paws",
       "sheet_split": {
         "x": 439,
         "y": 466
@@ -33,8 +32,7 @@
       "id": "dog_02_poodle",
       "species": "dog",
       "name_en": "Poodle",
-      "name_zh": "貴賓犬",
-      "default_coat": "淺棕色捲毛",
+      "default_coat": "Light brown curly coat",
       "sheet_split": {
         "x": 449,
         "y": 464
@@ -50,8 +48,7 @@
       "id": "dog_03_shih_tzu",
       "species": "dog",
       "name_en": "Shih Tzu",
-      "name_zh": "西施犬",
-      "default_coat": "白色長毛配棕色耳朵與斑塊",
+      "default_coat": "White long coat with brown ears and patches",
       "sheet_split": {
         "x": 455,
         "y": 464
@@ -67,8 +64,7 @@
       "id": "dog_04_labrador",
       "species": "dog",
       "name_en": "Labrador Retriever",
-      "name_zh": "拉布拉多",
-      "default_coat": "奶油黃色短毛",
+      "default_coat": "Cream-yellow short coat",
       "sheet_split": {
         "x": 439,
         "y": 466
@@ -84,8 +80,7 @@
       "id": "dog_05_golden_retriever",
       "species": "dog",
       "name_en": "Golden Retriever",
-      "name_zh": "黃金獵犬",
-      "default_coat": "金黃色長毛",
+      "default_coat": "Golden long coat",
       "sheet_split": {
         "x": 450,
         "y": 470
@@ -101,8 +96,7 @@
       "id": "dog_06_beagle",
       "species": "dog",
       "name_en": "Beagle",
-      "name_zh": "米格魯",
-      "default_coat": "黑、棕、白三色",
+      "default_coat": "Black, brown, and white tricolor",
       "sheet_split": {
         "x": 446,
         "y": 463
@@ -118,8 +112,7 @@
       "id": "dog_07_chihuahua",
       "species": "dog",
       "name_en": "Chihuahua",
-      "name_zh": "吉娃娃",
-      "default_coat": "奶油色配白色，大耳朵",
+      "default_coat": "Cream and white coat with large ears",
       "sheet_split": {
         "x": 444,
         "y": 473
@@ -135,8 +128,7 @@
       "id": "dog_08_pomeranian",
       "species": "dog",
       "name_en": "Pomeranian",
-      "name_zh": "博美犬",
-      "default_coat": "橘色蓬鬆長毛",
+      "default_coat": "Fluffy orange long coat",
       "sheet_split": {
         "x": 483,
         "y": 473
@@ -152,8 +144,7 @@
       "id": "dog_09_german_shepherd",
       "species": "dog",
       "name_en": "German Shepherd",
-      "name_zh": "德國牧羊犬",
-      "default_coat": "黑背棕身",
+      "default_coat": "Black saddle over a tan body",
       "sheet_split": {
         "x": 430,
         "y": 478
@@ -169,8 +160,7 @@
       "id": "dog_10_husky",
       "species": "dog",
       "name_en": "Siberian Husky",
-      "name_zh": "哈士奇",
-      "default_coat": "灰白雙色，白色臉部與胸口",
+      "default_coat": "Gray-and-white coat with a white face and chest",
       "sheet_split": {
         "x": 464,
         "y": 469
@@ -186,8 +176,7 @@
       "id": "cat_01_domestic_short_hair",
       "species": "cat",
       "name_en": "Domestic Short Hair (Calico)",
-      "name_zh": "米克斯短毛貓（三花）",
-      "default_coat": "橘、黑、白三花短毛",
+      "default_coat": "Orange, black, and white calico short coat",
       "sheet_split": {
         "x": 438,
         "y": 462
@@ -203,8 +192,7 @@
       "id": "cat_02_domestic_long_hair",
       "species": "cat",
       "name_en": "Domestic Medium / Long Hair",
-      "name_zh": "米克斯中長毛貓",
-      "default_coat": "橘色虎斑中長毛",
+      "default_coat": "Orange tabby medium-long coat",
       "sheet_split": {
         "x": 446,
         "y": 477
@@ -220,8 +208,7 @@
       "id": "cat_03_siamese",
       "species": "cat",
       "name_en": "Siamese",
-      "name_zh": "暹羅貓",
-      "default_coat": "奶油色身體配深棕色重點色",
+      "default_coat": "Cream body with dark brown points",
       "sheet_split": {
         "x": 439,
         "y": 466
@@ -237,8 +224,7 @@
       "id": "cat_04_persian",
       "species": "cat",
       "name_en": "Persian",
-      "name_zh": "波斯貓",
-      "default_coat": "全白長毛",
+      "default_coat": "Solid white long coat",
       "sheet_split": {
         "x": 485,
         "y": 464
@@ -254,8 +240,7 @@
       "id": "cat_05_british_shorthair",
       "species": "cat",
       "name_en": "British Shorthair",
-      "name_zh": "英國短毛貓",
-      "default_coat": "藍灰色短毛",
+      "default_coat": "Blue-gray short coat",
       "sheet_split": {
         "x": 444,
         "y": 465
@@ -271,8 +256,7 @@
       "id": "cat_06_american_shorthair",
       "species": "cat",
       "name_en": "American Shorthair",
-      "name_zh": "美國短毛貓",
-      "default_coat": "銀灰色虎斑",
+      "default_coat": "Silver tabby coat",
       "sheet_split": {
         "x": 440,
         "y": 463
@@ -288,8 +272,7 @@
       "id": "cat_07_ragdoll",
       "species": "cat",
       "name_en": "Ragdoll",
-      "name_zh": "布偶貓",
-      "default_coat": "白色長毛配深棕色重點色",
+      "default_coat": "White long coat with dark brown points",
       "sheet_split": {
         "x": 443,
         "y": 469
@@ -305,8 +288,7 @@
       "id": "cat_08_scottish_fold",
       "species": "cat",
       "name_en": "Scottish Fold",
-      "name_zh": "蘇格蘭摺耳貓",
-      "default_coat": "奶油橘白雙色，摺耳",
+      "default_coat": "Cream, orange, and white coat with folded ears",
       "sheet_split": {
         "x": 449,
         "y": 469

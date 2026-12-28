@@ -3,6 +3,7 @@ dist
 dist-electron
 release
 release-win
+release-win-en
 .DS_Store
 *.log
 .env

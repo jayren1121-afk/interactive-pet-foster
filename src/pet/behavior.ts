@@ -1,4 +1,3 @@
-import { LOCALE } from "../i18n";
 import type { FosterSession, PetState, Pose, ShelterPet } from "../types";
 
 export interface BehaviorMind {
@@ -95,20 +94,8 @@ const BUBBLES_EN: Record<string, string[]> = {
   milestone: ["Can I stay a little longer? A can of food would help."],
 };
 
-const BUBBLES_ZH: Record<string, string[]> = {
-  sit: ["我在看這個房間。", "這裡現在是我的位置了嗎？", "我會坐下。我正在坐下。"],
-  walk: ["嗅聞巡邏中。", "先左邊，再右邊，然後是你。", "地板好有趣。"],
-  happy: ["這一摸摸剛剛好。", "愛心收到了。", "再一次？好，再一次。"],
-  sleep: ["呼呼……在做犬舍的夢。", "再曬五分鐘太陽。", "不要移動那塊暖暖的地板。"],
-  hide: ["我是一小片影子。", "第 {day} 天，我還在認識你。", "請用溫柔的聲音。"],
-  chase: ["游標！游標！", "我抓得到。", "玩耍也是一種打招呼。"],
-  hungry: ["現在是零食時間了嗎？", "我的碗看起來好哲學。"],
-  night: ["這盞燈真好。", "夜班午睡快開始了。"],
-  milestone: ["可以再多陪我一下嗎？請我吃一個罐罐吧。"],
-};
-
 function bubbles(): Record<string, string[]> {
-  return LOCALE === "zh" ? BUBBLES_ZH : BUBBLES_EN;
+  return BUBBLES_EN;
 }
 
 export function pickBubble(pet: ShelterPet, session: FosterSession, state: PetState): string {
@@ -182,16 +169,6 @@ function clamp(v: number, lo: number, hi: number): number {
 }
 
 export function dayCaption(day: number, maxDays: number): string {
-  if (LOCALE === "zh") {
-    if (day >= maxDays) return `第 ${day} 天 · 下一章開始前，先溫柔停一下。`;
-    if (day === 1) return "第 1 天 · 新的氣味。請溫柔一點。";
-    if (day === 2) return "第 2 天 · 日常開始有了形狀。";
-    if (day === 3) return "第 3 天 · 信任慢慢出現。";
-    if (day === 4) return "第 4 天 · 幾乎像家人了。";
-    if (day % 5 === 1) return `陪伴第 ${day} 天 · 謝謝你的罐罐，我們繼續一起玩。`;
-    if (day % 5 === 0) return `陪伴第 ${day} 天 · 今天想跟你多待一會兒。`;
-    return `第 ${day} 天 · 我還在這裡，還在學你的腳步聲。`;
-  }
   if (day >= maxDays) return `Day ${day} · A warm pause before the next chapter.`;
   if (day === 1) return "Day 1 · New smells. Stay gentle.";
   if (day === 2) return "Day 2 · Routines start to stick.";

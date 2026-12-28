@@ -2,12 +2,12 @@ import { t } from "../i18n";
 import type { TraitVector } from "../types";
 
 const LEXICON: Record<keyof TraitVector, string[]> = {
-  shyness: ["shy", "timid", "scared", "nervous", "fearful", "hide", "hiding", "skittish", "withdrawn", "害羞", "膽小", "怕生", "緊張", "躲", "慢熟"],
-  energy: ["energetic", "playful", "zoom", "zoomies", "active", "run", "fetch", "hyper", "bouncy", "活力", "活潑", "精力", "跑", "衝", "好動"],
-  affection: ["affectionate", "cuddly", "clingy", "lap", "loves people", "friendly", "sweet", "velcro", "purr", "親人", "撒嬌", "黏", "抱抱", "膝頭", "呼嚕"],
-  calm: ["calm", "gentle", "quiet", "senior", "mellow", "peaceful", "laid-back", "nap", "dignified", "沉穩", "溫和", "安靜", "高齡", "午睡", "平靜"],
-  independence: ["independent", "aloof", "space", "solo", "confident", "獨立", "自己", "空間", "自信"],
-  play: ["play", "toy", "chase", "game", "curious", "ball", "玩", "玩具", "追逐", "好奇", "球"],
+  shyness: ["shy", "timid", "scared", "nervous", "fearful", "hide", "hiding", "skittish", "withdrawn"],
+  energy: ["energetic", "playful", "zoom", "zoomies", "active", "run", "fetch", "hyper", "bouncy"],
+  affection: ["affectionate", "cuddly", "clingy", "lap", "loves people", "friendly", "sweet", "velcro", "purr"],
+  calm: ["calm", "gentle", "quiet", "senior", "mellow", "peaceful", "laid-back", "nap", "dignified"],
+  independence: ["independent", "aloof", "space", "solo", "confident"],
+  play: ["play", "toy", "chase", "game", "curious", "ball"],
 };
 
 function countHits(text: string, words: string[]): number {

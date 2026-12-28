@@ -3,7 +3,7 @@ import { breedById } from "../data/breeds";
 import { breedSpriteSize } from "../data/breedScale";
 import { petName } from "../data/display";
 import { SEED_ROSTER } from "../data/roster";
-import { htmlLang, LOCALE, t, type StringKey } from "../i18n";
+import { htmlLang, t, type StringKey } from "../i18n";
 import { applyInteraction, initialMind, type BehaviorMind } from "../pet/behavior";
 import { personalityOf, shyWarmedUp } from "../pet/personality";
 import { nextWanderDelay, pickWanderAction } from "../pet/wander";
@@ -91,8 +91,8 @@ function displayName(pet: ShelterPet, customName: string | null): string {
 }
 
 function withName(name: string, line: string): string {
-  if (line.startsWith(`${name}：`) || line.startsWith(`${name}: `)) return line;
-  return LOCALE === "zh" ? `${name}：${line}` : `${name}: ${line}`;
+  if (line.startsWith(`${name}: `)) return line;
+  return `${name}: ${line}`;
 }
 
 function joyKey(pet: ShelterPet, session: FosterSession | null, action: DeskAction): StringKey {
@@ -349,7 +349,6 @@ export default function WidgetApp() {
     }
     setActionOpen((open) => !open);
     setNamingOpen(false);
-    setBubble(null);
   }
 
   function giveCan() {
