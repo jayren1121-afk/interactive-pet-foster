@@ -684,6 +684,35 @@ table.weights td, table.weights th { border-bottom: 1px solid var(--line); paddi
   box-shadow: 0 16px 40px rgba(60, 40, 20, 0.22);
 }
 .album-card { width: min(520px, calc(100vw - 32px)); }
+.desktop-install-back { z-index: 40; }
+.desktop-install-card {
+  width: min(420px, calc(100vw - 32px));
+  max-height: none;
+}
+.desktop-install-card h2 {
+  margin: 0 0 8px;
+  font-size: 22px;
+}
+.desktop-install-actions {
+  display: grid;
+  gap: 8px;
+  margin-top: 14px;
+}
+.desktop-install-actions .primary,
+.desktop-install-actions .ghost {
+  width: 100%;
+}
+.desktop-install-note {
+  margin: 0;
+  padding: 10px 12px;
+  border-radius: 12px;
+  background: #fff6ea;
+  border: 1px solid #ead9c4;
+  color: #6d5646;
+  font-size: 13px;
+  font-weight: 700;
+  line-height: 1.45;
+}
 .chip-label { margin: 12px 0 6px; font-weight: 800; }
 .chip-row { display: flex; flex-wrap: wrap; gap: 8px; }
 .adopt-go { width: 100%; margin-top: 16px; }

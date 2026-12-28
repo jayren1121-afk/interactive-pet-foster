@@ -7,7 +7,7 @@ import {
 } from "../courtyard";
 import { breedSpriteSize } from "../data/breedScale";
 import { petName } from "../data/display";
-import { desktopBridge, launchDesktopProtocol } from "../desktopLaunch";
+import { desktopBridge, summonAndWatchFocus } from "../desktopLaunch";
 import { companionshipLabel, t } from "../i18n";
 import {
   applyInteraction,
@@ -28,6 +28,7 @@ import type { AdoptPrefs, FosterSession, ShelterPet } from "../types";
 import AdoptPopup from "./AdoptPopup";
 import AlbumPopup from "./AlbumPopup";
 import CourtyardScene from "./CourtyardScene";
+import DesktopInstallModal from "./DesktopInstallModal";
 import FarewellModal from "./FarewellModal";
 import PixelPet from "./PixelPet";
 
@@ -84,6 +85,7 @@ export default function CourtyardHome({
   const [graduatePetId, setGraduatePetId] = useState<string | null>(null);
   const [theme, setTheme] = useState<CourtyardStyle>(loadCourtyardStyle);
   const [toast, setToast] = useState<string | null>(null);
+  const [installPetName, setInstallPetName] = useState<string | null>(null);
   const adoptedRef = useRef(adoptedPets);
   const liveRef = useRef(live);
   const fastRef = useRef(fast);
@@ -306,9 +308,29 @@ export default function CourtyardHome({
       setToast(swapping ? t("desktopSwapped", { name: petName(focusedPet) }) : t("desktopAssigned", { name: petName(focusedPet) }));
       return;
     }
-    launchDesktopProtocol(focusedPet.id, petName(focusedPet), focusedPet.breedId);
-    onDesktopPet(focusedPet.id);
-    setToast(t("desktopWake"));
+    const name = petName(focusedPet);
+    summonAndWatchFocus(
+      focusedPet.id,
+      name,
+      focusedPet.breedId,
+      () => setInstallPetName(name),
+      () => onDesktopPet(focusedPet.id),
+    );
+  }
+
+  function retryDesktopSummon() {
+    if (!focusedPet) return;
+    const name = petName(focusedPet);
+    summonAndWatchFocus(
+      focusedPet.id,
+      name,
+      focusedPet.breedId,
+      () => setInstallPetName(name),
+      () => {
+        onDesktopPet(focusedPet.id);
+        setInstallPetName(null);
+      },
+    );
   }
 
   return (
@@ -469,6 +491,13 @@ export default function CourtyardHome({
         )}
       </footer>
 
+      {installPetName && (
+        <DesktopInstallModal
+          petName={installPetName}
+          onRetry={retryDesktopSummon}
+          onStay={() => setInstallPetName(null)}
+        />
+      )}
       {showAdopt && (
         <AdoptPopup
           roster={roster}
