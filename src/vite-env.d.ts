@@ -8,6 +8,7 @@ interface FureverDesktop {
   openCompanion: () => void;
   parkPet: () => void;
   setIgnoreMouse: (ignore: boolean) => void;
+  setDesktopPet: (petId: string) => void;
 }
 
 interface Window {

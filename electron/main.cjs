@@ -112,6 +112,13 @@ app.whenReady().then(() => {
   ipcMain.handle("screen-work-area", () => screen.getPrimaryDisplay().workArea);
   ipcMain.on("open-companion", () => createCompanion());
   ipcMain.on("park-pet", () => parkPet());
+  ipcMain.on("desktop-pet", (_e, petId) => {
+    if (!petWin) createPetWindow();
+    else {
+      petWin.show();
+      petWin.webContents.send("desktop-pet-changed", petId);
+    }
+  });
   ipcMain.on("ignore-mouse", (_e, ignore) => {
     if (petWin) petWin.setIgnoreMouseEvents(Boolean(ignore), { forward: true });
   });

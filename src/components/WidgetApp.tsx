@@ -1,18 +1,29 @@
 import { useEffect, useState } from "react";
+import { breedSpriteSize } from "../data/breedScale";
 import { SEED_ROSTER } from "../data/roster";
 import { htmlLang, t } from "../i18n";
 import { applyInteraction, initialMind, tickMind, type BehaviorMind } from "../pet/behavior";
-import { loadState, newSession, saveState } from "../storage";
+import { loadState, newSession, saveState, sessionForPet } from "../storage";
 import type { FosterSession, ShelterPet } from "../types";
 import PixelPet from "./PixelPet";
 
+function desktopSession(): { session: FosterSession | null; petId: string | null } {
+  const state = loadState();
+  const petId = state.desktopPetId ?? state.focusedPetId ?? state.adoptedPets[0]?.petId ?? null;
+  return { session: sessionForPet(state.adoptedPets, petId), petId };
+}
+
 export default function WidgetApp() {
-  const [session, setSession] = useState<FosterSession | null>(() => loadState().session);
+  const initial = desktopSession();
+  const [session, setSession] = useState<FosterSession | null>(initial.session);
+  const [desktopPetId, setDesktopPetId] = useState<string | null>(initial.petId);
   const [customPets, setCustomPets] = useState<ShelterPet[]>(() => loadState().customPets);
   const [mind, setMind] = useState<BehaviorMind>(initialMind);
 
   const roster = [...SEED_ROSTER, ...customPets];
-  const pet: ShelterPet | null = session ? roster.find((p) => p.id === session.petId) ?? roster[0] : roster[0];
+  const pet: ShelterPet | null = desktopPetId
+    ? roster.find((item) => item.id === desktopPetId) ?? roster[0]
+    : roster[0];
 
   useEffect(() => {
     document.body.style.background = "transparent";
@@ -24,11 +35,17 @@ export default function WidgetApp() {
   useEffect(() => {
     const id = window.setInterval(() => {
       const latest = loadState();
-      setSession(latest.session);
+      const next = desktopSession();
+      setSession(next.session);
+      setDesktopPetId(next.petId);
       setCustomPets(latest.customPets);
-    }, 1500);
+    }, 800);
     return () => window.clearInterval(id);
   }, []);
+
+  useEffect(() => {
+    setMind(initialMind());
+  }, [desktopPetId]);
 
   useEffect(() => {
     if (!pet) return;
@@ -57,6 +74,8 @@ export default function WidgetApp() {
 
   if (!pet) return null;
 
+  const size = Math.min(140, Math.max(72, breedSpriteSize(pet.breedId, 110)));
+
   return (
     <div className="widget-root">
       <div className="stage">
@@ -72,6 +91,7 @@ export default function WidgetApp() {
           state={mind.state}
           facing={mind.facing}
           x={50}
+          size={size}
           bubble={mind.bubble}
           widget
           onPat={() => {
@@ -79,8 +99,12 @@ export default function WidgetApp() {
             setMind(result.mind);
             if (result.accepted && session && !session.graduated) {
               const next = { ...session, pets: session.pets + 1, trust: Math.min(100, session.trust + 3) };
+              const latest = loadState();
               setSession(next);
-              saveState({ ...loadState(), session: next });
+              saveState({
+                ...latest,
+                adoptedPets: latest.adoptedPets.map((item) => (item.petId === next.petId ? next : item)),
+              });
             }
           }}
           onDrag={() => undefined}

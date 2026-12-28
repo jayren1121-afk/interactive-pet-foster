@@ -8,4 +8,5 @@ contextBridge.exposeInMainWorld("fureverDesktop", {
   openCompanion: () => ipcRenderer.send("open-companion"),
   parkPet: () => ipcRenderer.send("park-pet"),
   setIgnoreMouse: (ignore) => ipcRenderer.send("ignore-mouse", ignore),
+  setDesktopPet: (petId) => ipcRenderer.send("desktop-pet", petId),
 });

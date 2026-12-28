@@ -14,12 +14,14 @@ interface Props {
   bubble?: string | null;
   widget?: boolean;
   ambient?: boolean;
+  selected?: boolean;
+  testId?: string;
   onPat: () => void;
   onDrag: (x: number, y?: number) => void;
 }
 
 export default function PixelPet({
-  breedId, state, facing, x, y, size = 128, bubble = null, widget, ambient, onPat, onDrag,
+  breedId, state, facing, x, y, size = 128, bubble = null, widget, ambient, selected, testId, onPat, onDrag,
 }: Props) {
   const pose = poseFor(state);
   const [hearts, setHearts] = useState<number[]>([]);
@@ -42,6 +44,7 @@ export default function PixelPet({
     state === "happy" ? "jump" : "",
     state === "sleep" ? "sleeping" : "",
     state === "hide" ? "hide" : "",
+    selected ? "selected" : "",
   ].join(" ");
 
   const bottom = y == null ? 46 : undefined;
@@ -56,6 +59,8 @@ export default function PixelPet({
       )}
       <div
         className={cls}
+        data-testid={testId}
+        data-selected={selected ? "true" : "false"}
         style={{
           left: `calc(${x}% - ${size / 2}px)`,
           bottom: y == null ? bottom : `${y}%`,

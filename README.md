@@ -44,8 +44,8 @@ The rendered UI is currently **Taiwan Traditional Chinese** for review (`LOCALE 
 1. Open the **陽光庭院** home screen. Shelter pets wander in the yard. Switch courtyard style with **繪本花園 / 水彩庭園 / 暖陽後院**.
 2. Click **我要領養寵物** — a compact popup, not a full-screen form.
 3. Pick species, personality chips, and rhythm, then **AI 幫我推薦最合適的毛孩**.
-4. Choose **帶牠回家**. The pet becomes the courtyard companion.
-5. 摸摸牠, 餵零食, 一起玩, drag. The HUD shows **陪伴第 1 天**. Use **模擬快轉（測試用）**.
+4. Choose **帶牠回家**. The pet joins the courtyard; you can adopt more than one. Already adopted pets show **已在庭院中**.
+5. Click a pet or a **庭院毛孩** chip to focus them, then 摸摸牠, 餵零食, 一起玩, drag. The HUD shows **陪伴第 1 天**. Use **模擬快轉（測試用）**. **放到桌面視窗** assigns the single desktop-window pet.
 6. On the milestone card, either **請牠吃一個罐罐（$3）— 再多陪我 5 天！**
    or **溫柔道別（領取互動日記卡）**. After a gift, the HUD shows `陪伴第 6 天 · 已送 1 個罐罐`.
 

@@ -17,42 +17,65 @@ function CompanionApp() {
   const initial = loadState();
   const [prefs, setPrefs] = useState<AdoptPrefs | null>(initial.adoptPrefs);
   const [customPets] = useState<ShelterPet[]>(initial.customPets);
-  const [session, setSession] = useState<FosterSession | null>(initial.session);
+  const [adoptedPets, setAdoptedPets] = useState<FosterSession[]>(initial.adoptedPets);
+  const [focusedPetId, setFocusedPetId] = useState<string | null>(initial.focusedPetId);
+  const [desktopPetId, setDesktopPetId] = useState<string | null>(initial.desktopPetId);
   const [stamps, setStamps] = useState<string[]>(initial.album.stamps);
 
   const roster = useMemo(() => [...SEED_ROSTER, ...customPets], [customPets]);
-  const pet = session ? roster.find((p) => p.id === session.petId) ?? null : null;
 
   useEffect(() => {
     saveState({
       quiz: initial.quiz,
       adoptPrefs: prefs,
       customPets,
-      session,
+      adoptedPets,
+      focusedPetId,
+      desktopPetId,
       album: { stamps },
     });
     document.documentElement.lang = htmlLang();
     document.title = `${t("brand")} ${t("brandSub")}`;
-  }, [prefs, customPets, session, stamps, initial.quiz]);
+  }, [prefs, customPets, adoptedPets, focusedPetId, desktopPetId, stamps, initial.quiz]);
 
-  const onSession = useCallback((next: FosterSession) => setSession(next), []);
+  const onSession = useCallback((next: FosterSession) => {
+    setAdoptedPets((list) => list.map((session) => (session.petId === next.petId ? next : session)));
+  }, []);
 
   function startFoster(nextPet: ShelterPet) {
-    setSession(newSession(nextPet.id));
+    setAdoptedPets((list) => (list.some((session) => session.petId === nextPet.id) ? list : [...list, newSession(nextPet.id)]));
+    setFocusedPetId(nextPet.id);
+  }
+
+  function releasePet(petId: string) {
+    setAdoptedPets((list) => {
+      const next = list.filter((session) => session.petId !== petId);
+      setFocusedPetId((current) => (current === petId ? next[0]?.petId ?? null : current));
+      setDesktopPetId((current) => (current === petId ? null : current));
+      return next;
+    });
+  }
+
+  function assignDesktopPet(petId: string) {
+    setDesktopPetId(petId);
+    window.fureverDesktop?.setDesktopPet(petId);
   }
 
   return (
     <CourtyardHome
       roster={roster}
-      pet={pet}
-      session={session}
+      adoptedPets={adoptedPets}
+      focusedPetId={focusedPetId}
+      desktopPetId={desktopPetId}
       album={stamps}
       prefs={prefs}
       onSavePrefs={setPrefs}
       onFoster={startFoster}
+      onFocusPet={setFocusedPetId}
+      onDesktopPet={assignDesktopPet}
       onSession={onSession}
       onGraduate={(breedId) => setStamps((s) => (s.includes(breedId) ? s : [...s, breedId]))}
-      onStartOver={() => setSession(null)}
+      onReleasePet={releasePet}
     />
   );
 }

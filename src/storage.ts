@@ -7,7 +7,9 @@ export interface PersistShape {
   quiz: QuizAnswers | null;
   adoptPrefs: AdoptPrefs | null;
   customPets: ShelterPet[];
-  session: FosterSession | null;
+  adoptedPets: FosterSession[];
+  focusedPetId: string | null;
+  desktopPetId: string | null;
   album: AlbumState;
 }
 
@@ -15,7 +17,9 @@ const EMPTY: PersistShape = {
   quiz: null,
   adoptPrefs: null,
   customPets: [],
-  session: null,
+  adoptedPets: [],
+  focusedPetId: null,
+  desktopPetId: null,
   album: { stamps: [] },
 };
 
@@ -24,13 +28,27 @@ export function loadState(): PersistShape {
     const raw = localStorage.getItem(KEY) ?? localStorage.getItem("furever-v1");
     if (!raw) return { ...EMPTY, album: { stamps: [] } };
     const parsed = JSON.parse(raw) as PersistShape & { session?: FosterSession | null };
+    const migrated = parsed.adoptedPets?.length
+      ? parsed.adoptedPets.map(normalizeSession)
+      : parsed.session
+        ? [normalizeSession(parsed.session)]
+        : [];
+    const adoptedPets = migrated.filter((session) => !session.graduated);
+    const focusedPetId = adoptedPets.some((session) => session.petId === parsed.focusedPetId)
+      ? parsed.focusedPetId ?? null
+      : adoptedPets[0]?.petId ?? null;
+    const desktopPetId = adoptedPets.some((session) => session.petId === parsed.desktopPetId)
+      ? parsed.desktopPetId ?? null
+      : null;
     return {
       ...EMPTY,
       ...parsed,
       customPets: parsed.customPets ?? [],
       adoptPrefs: parsed.adoptPrefs ?? null,
       album: parsed.album ?? { stamps: [] },
-      session: parsed.session ? normalizeSession(parsed.session) : null,
+      adoptedPets,
+      focusedPetId,
+      desktopPetId,
     };
   } catch {
     return { ...EMPTY, album: { stamps: [] } };
@@ -94,4 +112,9 @@ export function extendStay(session: FosterSession, petName: string): FosterSessi
     ].slice(-16),
     habits: [...session.habits, { hour: new Date().getHours(), kind: "can" as const, at: Date.now() }].slice(-40),
   };
+}
+
+export function sessionForPet(adoptedPets: FosterSession[], petId: string | null): FosterSession | null {
+  if (!petId) return null;
+  return adoptedPets.find((session) => session.petId === petId) ?? null;
 }

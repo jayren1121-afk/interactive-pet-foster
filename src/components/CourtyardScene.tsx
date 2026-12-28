@@ -1,5 +1,6 @@
 import { useEffect, useState } from "react";
 import { courtyardImageUrl, type CourtyardStyle } from "../courtyard";
+import { breedSpriteSize } from "../data/breedScale";
 import { spriteUrl } from "../pet/sprites";
 import type { Pose, ShelterPet } from "../types";
 
@@ -63,23 +64,28 @@ export default function CourtyardScene({ pets, style }: { pets: ShelterPet[]; st
         data-testid="courtyard-bg"
         data-style={style}
       />
-      {critters.map((c) => (
-        <span
-          key={c.pet.id}
-          className="yard-critter-wrap"
-          style={{
-            left: `calc(${c.x}% - 36px)`,
-            bottom: `${c.y}%`,
-          }}
-        >
-          <img
-            className={`pixel yard-critter ${c.pose === "walk" ? "bob" : ""} ${c.pose === "sleep" ? "sleeping" : ""}`}
-            src={spriteUrl(c.pet.breedId, c.pose)}
-            alt=""
-            style={{ transform: `scaleX(${c.facing})` }}
-          />
-        </span>
-      ))}
+      {critters.map((c) => {
+        const size = breedSpriteSize(c.pet.breedId);
+        return (
+          <span
+            key={c.pet.id}
+            className="yard-critter-wrap"
+            style={{
+              left: `calc(${c.x}% - ${size / 2}px)`,
+              bottom: `${c.y}%`,
+              width: size,
+              height: size,
+            }}
+          >
+            <img
+              className={`pixel yard-critter ${c.pose === "walk" ? "bob" : ""} ${c.pose === "sleep" ? "sleeping" : ""}`}
+              src={spriteUrl(c.pet.breedId, c.pose)}
+              alt=""
+              style={{ width: size, height: size, transform: `scaleX(${c.facing})` }}
+            />
+          </span>
+        );
+      })}
     </div>
   );
 }

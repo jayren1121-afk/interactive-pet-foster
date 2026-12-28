@@ -19,12 +19,13 @@ const PERSONALITIES: { id: PersonalityChip; label: "chipPlayful" | "chipGentle" 
 interface Props {
   roster: ShelterPet[];
   saved: AdoptPrefs | null;
+  adoptedIds?: string[];
   onSave: (prefs: AdoptPrefs) => void;
   onAdopt: (pet: ShelterPet) => void;
   onClose: () => void;
 }
 
-export default function AdoptPopup({ roster, saved, onSave, onAdopt, onClose }: Props) {
+export default function AdoptPopup({ roster, saved, adoptedIds = [], onSave, onAdopt, onClose }: Props) {
   const [species, setSpecies] = useState<SpeciesPref>(saved?.species ?? "either");
   const [personalities, setPersonalities] = useState<PersonalityChip[]>(saved?.personalities ?? []);
   const [rhythm, setRhythm] = useState<RhythmPref>(saved?.rhythm ?? "flex");
@@ -116,6 +117,7 @@ export default function AdoptPopup({ roster, saved, onSave, onAdopt, onClose }: 
               {results.map((r, i) => {
                 const band = urgencyBand(r.urgency);
                 const tags = traitLabels(r.pet.traits).slice(0, 3);
+                const already = adoptedIds.includes(r.pet.id);
                 return (
                   <article key={r.pet.id} className={`rank-card ${i === 0 ? "featured" : ""}`}>
                     <img className="pixel" src={spriteUrl(r.pet.breedId, "sit")} alt="" />
@@ -133,9 +135,10 @@ export default function AdoptPopup({ roster, saved, onSave, onAdopt, onClose }: 
                       <button
                         className="primary"
                         data-testid={`start-foster-${r.pet.id}`}
+                        disabled={already}
                         onClick={() => onAdopt(r.pet)}
                       >
-                        {t("bringHome")}
+                        {already ? t("alreadyInYard") : t("bringHome")}
                       </button>
                     </div>
                   </article>
