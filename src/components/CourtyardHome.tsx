@@ -29,7 +29,6 @@ import {
 import { atMilestone, extendStay, sessionForPet } from "../storage";
 import type { AdoptPrefs, FosterSession, ShelterPet } from "../types";
 import AdoptPopup from "./AdoptPopup";
-import AlbumPopup from "./AlbumPopup";
 import CourtyardScene from "./CourtyardScene";
 import DesktopInstallModal from "./DesktopInstallModal";
 import FarewellModal from "./FarewellModal";
@@ -78,13 +77,12 @@ function syncMind(mind: BehaviorMind, wander: WanderPose): BehaviorMind {
 }
 
 export default function CourtyardHome({
-  roster, adoptedPets, focusedPetId, desktopPetId, album, prefs,
+  roster, adoptedPets, focusedPetId, desktopPetId, prefs,
   onSavePrefs, onFoster, onFocusPet, onDesktopPet, onClearDesktopPet, onSession, onGraduate, onReleasePet,
 }: Props) {
   const [live, setLive] = useState<Record<string, LivePet>>({});
   const [fast, setFast] = useState(false);
   const [showAdopt, setShowAdopt] = useState(false);
-  const [showAlbum, setShowAlbum] = useState(false);
   const [milestonePetId, setMilestonePetId] = useState<string | null>(null);
   const [graduatePetId, setGraduatePetId] = useState<string | null>(null);
   const [theme, setTheme] = useState<CourtyardStyle>(loadCourtyardStyle);
@@ -113,16 +111,18 @@ export default function CourtyardHome({
 
   const adoptedIds = useMemo(() => adoptedPets.map((session) => session.petId), [adoptedPets]);
   const previewPets = useMemo(
-    () => (adoptedPets.length ? [] : roster.slice(0, 6)),
+    () => (adoptedPets.length ? [] : roster.slice(0, 1)),
     [adoptedPets.length, roster],
   );
   const courtyardPets = useMemo(() => {
     const hideDesktop = Boolean(desktopBridge() && desktopPetId);
-    return adoptedPets
-      .filter((session) => !session.graduated && !(hideDesktop && session.petId === desktopPetId))
-      .map((session) => roster.find((pet) => pet.id === session.petId))
-      .filter((pet): pet is ShelterPet => Boolean(pet));
-  }, [adoptedPets, desktopPetId, roster]);
+    const selected = adoptedPets.find((session) => session.petId === focusedPetId)
+      ?? adoptedPets.find((session) => !session.graduated);
+    if (!selected || selected.graduated) return [];
+    if (hideDesktop && selected.petId === desktopPetId) return [];
+    const pet = roster.find((item) => item.id === selected.petId);
+    return pet ? [pet] : [];
+  }, [adoptedPets, desktopPetId, focusedPetId, roster]);
 
   const focusedSession = sessionForPet(adoptedPets, focusedPetId);
   const focusedPet = focusedSession ? roster.find((pet) => pet.id === focusedSession.petId) ?? null : null;
@@ -457,13 +457,11 @@ export default function CourtyardHome({
       <header className="yard-top">
         <div>
           <p className="yard-kicker">{t("courtyardKicker")}</p>
-          <h1>{t("brand")} <span>{t("brandSub")}</span></h1>
+          <h1>{t("brandSub")}</h1>
           <p className="yard-lead">
-            {adoptedPets.length > 1
-              ? t("yourCompanions", { n: adoptedPets.length })
-              : active
-                ? t("yourCompanion", { name })
-                : t("courtyardLead")}
+            {active
+              ? t("yourCompanion", { name })
+              : t("courtyardLead")}
           </p>
         </div>
         <button className="primary adopt-cta" data-testid="btn-adopt-open" onClick={() => setShowAdopt(true)}>
@@ -483,7 +481,7 @@ export default function CourtyardHome({
         onPointerLeave={() => setHeldBall(null)}
         onPointerDown={(event) => {
           if (!throwMode || event.button !== 0) return;
-          if ((event.target as HTMLElement).closest(".theme-switcher")) return;
+          if ((event.target as HTMLElement).closest(".theme-switcher, .yard-desktop-actions")) return;
           event.preventDefault();
           placeBall(event.clientX, event.clientY);
         }}
@@ -558,6 +556,40 @@ export default function CourtyardHome({
         {groundBall && <GroundBall x={groundBall.x} y={groundBall.y} bouncing={ballBounce} />}
         {sparkle && <CatchSparkle x={sparkle.x} y={sparkle.y} />}
         {toast && <p className="yard-toast" data-testid="desktop-toast">{toast}</p>}
+        {active && focusedPet && (
+          <div className="yard-desktop-actions">
+            {desktopPetId && (
+              <button
+                type="button"
+                className="yard-desktop-return"
+                data-testid="btn-return-desktop"
+                onPointerDown={(event) => event.stopPropagation()}
+                onClick={(event) => {
+                  event.stopPropagation();
+                  returnDesktopPet();
+                }}
+              >
+                {t("returnToYard")}
+              </button>
+            )}
+            <button
+              type="button"
+              className="yard-desktop-btn"
+              data-testid="btn-desktop-pet"
+              onPointerDown={(event) => event.stopPropagation()}
+              onClick={(event) => {
+                event.stopPropagation();
+                sendFocusedToDesktop();
+              }}
+            >
+              <svg className="yard-desktop-icon" viewBox="0 0 24 24" aria-hidden="true">
+                <rect x="3" y="4" width="18" height="12" rx="2" fill="none" stroke="currentColor" strokeWidth="2" />
+                <path d="M8 20h8M12 16v4" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" />
+              </svg>
+              {desktopPetId === focusedPet.id ? t("onDesktop") : t("sendToDesktop")}
+            </button>
+          </div>
+        )}
       </div>
       {throwMode && heldBall && !groundBall && <HeldBall x={heldBall.x} y={heldBall.y} />}
 
@@ -599,29 +631,8 @@ export default function CourtyardHome({
               >
                 {throwMode ? t("stopThrowing") : t("throwBall")}
               </button>
-              <button
-                className="ghost"
-                data-testid="btn-fast-forward"
-                onClick={() => setFast(true)}
-                disabled={fast || atMilestone(focusedSession)}
-              >
-                {fast ? t("fastForwarding") : t("fastForward")}
-              </button>
-              <button
-                className="ghost"
-                data-testid="btn-desktop-pet"
-                onClick={sendFocusedToDesktop}
-              >
-                {desktopPetId === focusedPet.id ? t("onDesktop") : t("sendToDesktop")}
-              </button>
-              {desktopPetId && (
-                <button className="ghost" data-testid="btn-return-desktop" onClick={returnDesktopPet}>
-                  {t("returnToYard")}
-                </button>
-              )}
-              <button className="ghost" data-testid="btn-album" onClick={() => setShowAlbum(true)}>{t("albumOpen")}</button>
             </div>
-            <p className="meta">{t("desktopLimit")} · {t("courtyardHint")}</p>
+            <p className="meta">{t("desktopLimit")}</p>
           </>
         ) : (
           <div className="controls">
@@ -633,7 +644,6 @@ export default function CourtyardHome({
             >
               {throwMode ? t("stopThrowing") : t("throwBall")}
             </button>
-            <button className="ghost" data-testid="btn-album" onClick={() => setShowAlbum(true)}>{t("albumOpen")}</button>
           </div>
         )}
       </footer>
@@ -657,7 +667,6 @@ export default function CourtyardHome({
           onClose={() => setShowAdopt(false)}
         />
       )}
-      {showAlbum && <AlbumPopup stamps={album} onClose={() => setShowAlbum(false)} />}
       {milestonePet && milestoneSession && !milestoneSession.graduated && (
         <FarewellModal
           pet={milestonePet}

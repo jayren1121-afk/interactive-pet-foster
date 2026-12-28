@@ -3,8 +3,8 @@ const LOCALE = "zh";
 
 const STRINGS = {
   en: {
-    appTitle: "FurEver Interactive Pet",
-    trayTip: "FurEver Interactive Pet",
+    appTitle: "Interactive Pet",
+    trayTip: "Interactive Pet",
     openCompanion: "Open courtyard",
     showPet: "Show desktop pet",
     parkPet: "Park pet in corner",
@@ -15,8 +15,8 @@ const STRINGS = {
     hidePet: "Return to courtyard (hide desktop pet)",
   },
   zh: {
-    appTitle: "FurEver 互動寵物",
-    trayTip: "FurEver 互動寵物",
+    appTitle: "互動寵物",
+    trayTip: "互動寵物",
     openCompanion: "打開庭院",
     showPet: "顯示桌寵",
     parkPet: "把桌寵停靠角落",

@@ -104,7 +104,7 @@ export default function WidgetApp() {
     document.documentElement.style.background = "transparent";
     document.body.style.background = "transparent";
     document.documentElement.lang = htmlLang();
-    document.title = `${t("brand")} ${t("brandSub")}`;
+    document.title = t("brandSub");
   }, []);
 
   useEffect(() => {

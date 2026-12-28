@@ -38,7 +38,7 @@ function CompanionApp() {
       album: { stamps },
     });
     document.documentElement.lang = htmlLang();
-    document.title = `${t("brand")} ${t("brandSub")}`;
+    document.title = t("brandSub");
   }, [prefs, customPets, adoptedPets, focusedPetId, desktopPetId, stamps, initial.quiz]);
 
   useEffect(() => {

@@ -29,7 +29,7 @@ export default function AdoptPopup({ roster, saved, adoptedIds = [], onSave, onA
   const [species, setSpecies] = useState<SpeciesPref>(saved?.species ?? "either");
   const [personalities, setPersonalities] = useState<PersonalityChip[]>(saved?.personalities ?? []);
   const [rhythm, setRhythm] = useState<RhythmPref>(saved?.rhythm ?? "flex");
-  const [step, setStep] = useState<"prefs" | "results">(saved ? "prefs" : "prefs");
+  const [step, setStep] = useState<"prefs" | "results">("prefs");
 
   const prefs: AdoptPrefs = { species, personalities, rhythm };
   const results = useMemo(() => matchPetsFromPrefs(prefs, roster).slice(0, 5), [prefs, roster]);
@@ -49,56 +49,69 @@ export default function AdoptPopup({ roster, saved, adoptedIds = [], onSave, onA
         {step === "prefs" ? (
           <>
             <p className="lead">{t("adoptPopupLead")}</p>
-            <p className="chip-label">{t("wantPet")}</p>
-            <div className="chip-row">
-              {([
-                ["either", "anyPet"],
-                ["dog", "q5a"],
-                ["cat", "q5b"],
-              ] as [SpeciesPref, "anyPet" | "q5a" | "q5b"][]).map(([id, key]) => (
-                <button
-                  key={id}
-                  type="button"
-                  data-testid={`pref-species-${id}`}
-                  className={`chip ${species === id ? "picked" : ""}`}
-                  onClick={() => setSpecies(id)}
-                >
-                  {t(key)}
-                </button>
-              ))}
-            </div>
-            <p className="chip-label">{t("likedPersonality")}</p>
-            <div className="chip-row">
-              {PERSONALITIES.map((chip) => (
-                <button
-                  key={chip.id}
-                  type="button"
-                  data-testid={`pref-chip-${chip.id}`}
-                  className={`chip ${personalities.includes(chip.id) ? "picked" : ""}`}
-                  onClick={() => toggleChip(chip.id)}
-                >
-                  {t(chip.label)}
-                </button>
-              ))}
-            </div>
-            <p className="chip-label">{t("lifePace")}</p>
-            <div className="chip-row">
-              {([
-                ["early", "paceEarly"],
-                ["night", "paceNight"],
-                ["flex", "paceFlex"],
-              ] as [RhythmPref, "paceEarly" | "paceNight" | "paceFlex"][]).map(([id, key]) => (
-                <button
-                  key={id}
-                  type="button"
-                  data-testid={`pref-rhythm-${id}`}
-                  className={`chip ${rhythm === id ? "picked" : ""}`}
-                  onClick={() => setRhythm(id)}
-                >
-                  {t(key)}
-                </button>
-              ))}
-            </div>
+
+            <section className="adopt-section" data-testid="adopt-species">
+              <h3>{t("speciesSection")}</h3>
+              <div className="species-tabs" role="group" aria-label={t("speciesSection")}>
+                {([
+                  ["either", "speciesAll"],
+                  ["dog", "speciesDogs"],
+                  ["cat", "speciesCats"],
+                ] as [SpeciesPref, "speciesAll" | "speciesDogs" | "speciesCats"][]).map(([id, key]) => (
+                  <button
+                    key={id}
+                    type="button"
+                    data-testid={`pref-species-${id}`}
+                    className={`species-tab ${species === id ? "picked" : ""}`}
+                    aria-pressed={species === id}
+                    onClick={() => setSpecies(id)}
+                  >
+                    {t(key)}
+                  </button>
+                ))}
+              </div>
+            </section>
+
+            <section className="adopt-section" data-testid="adopt-prefs">
+              <h3>{t("prefsSection")}</h3>
+              <div className="adopt-subsection">
+                <p className="chip-label">{t("personalityTraits")}</p>
+                <div className="chip-row">
+                  {PERSONALITIES.map((chip) => (
+                    <button
+                      key={chip.id}
+                      type="button"
+                      data-testid={`pref-chip-${chip.id}`}
+                      className={`chip ${personalities.includes(chip.id) ? "picked" : ""}`}
+                      onClick={() => toggleChip(chip.id)}
+                    >
+                      {t(chip.label)}
+                    </button>
+                  ))}
+                </div>
+              </div>
+              <div className="adopt-subsection">
+                <p className="chip-label">{t("homeActivity")}</p>
+                <div className="chip-row">
+                  {([
+                    ["early", "paceEarly"],
+                    ["night", "paceNight"],
+                    ["flex", "paceFlex"],
+                  ] as [RhythmPref, "paceEarly" | "paceNight" | "paceFlex"][]).map(([id, key]) => (
+                    <button
+                      key={id}
+                      type="button"
+                      data-testid={`pref-rhythm-${id}`}
+                      className={`chip ${rhythm === id ? "picked" : ""}`}
+                      onClick={() => setRhythm(id)}
+                    >
+                      {t(key)}
+                    </button>
+                  ))}
+                </div>
+              </div>
+            </section>
+
             <button
               className="primary adopt-go"
               data-testid="btn-ai-recommend"
@@ -112,39 +125,47 @@ export default function AdoptPopup({ roster, saved, adoptedIds = [], onSave, onA
           </>
         ) : (
           <div data-testid="adopt-results">
-            <p className="lead">{t("aiResultsLead")}</p>
-            <div className="rank-list">
-              {results.map((r, i) => {
-                const band = urgencyBand(r.urgency);
-                const tags = traitLabels(r.pet.traits).slice(0, 3);
-                const already = adoptedIds.includes(r.pet.id);
-                return (
-                  <article key={r.pet.id} className={`rank-card ${i === 0 ? "featured" : ""}`}>
-                    <img className="pixel" src={spriteUrl(r.pet.breedId, "sit")} alt="" />
-                    <div>
-                      <strong>{petName(r.pet)}</strong>
-                      <div className="meta">{petBreed(r.pet)}</div>
+            <section className="adopt-section">
+              <h3>{t("resultsSection")}</h3>
+              <p className="lead">{t("aiResultsLead")}</p>
+              <div className="rank-list">
+                {results.map((r, i) => {
+                  const band = urgencyBand(r.urgency);
+                  const tags = traitLabels(r.pet.traits).slice(0, 3);
+                  const already = adoptedIds.includes(r.pet.id);
+                  return (
+                    <article key={r.pet.id} className={`rank-card ${i === 0 ? "featured" : ""}`}>
+                      <img className="pixel" src={spriteUrl(r.pet.breedId, "sit")} alt="" />
                       <div>
-                        {tags.map((tag) => <span className="badge" key={tag}>{tag}</span>)}
+                        <strong>{petName(r.pet)}</strong>
+                        <div className="rank-identity">
+                          <span className={`badge species-badge ${r.pet.species}`} data-testid={`species-badge-${r.pet.id}`}>
+                            {t(r.pet.species === "dog" ? "speciesDogs" : "speciesCats")}
+                          </span>
+                          <span className="meta">{petBreed(r.pet)}</span>
+                        </div>
+                        <div className="rank-tags">
+                          {tags.map((tag) => <span className="badge" key={tag}>{tag}</span>)}
+                        </div>
+                        <div className="rank-meta">
+                          <span className="badge ok">{t("matchScore", { n: r.percent })}</span>
+                          {(band === "high" || r.pet.daysWaiting >= 90) && <span className="badge high">{t("urgentCompany")}</span>}
+                          <span className="badge">{t("waiting")} {r.pet.daysWaiting} {t("days")}</span>
+                        </div>
+                        <button
+                          className="primary"
+                          data-testid={`start-foster-${r.pet.id}`}
+                          disabled={already}
+                          onClick={() => onAdopt(r.pet)}
+                        >
+                          {already ? t("alreadyInYard") : t("bringHome")}
+                        </button>
                       </div>
-                      <div className="rank-meta">
-                        <span className="badge ok">{t("matchScore", { n: r.percent })}</span>
-                        {(band === "high" || r.pet.daysWaiting >= 90) && <span className="badge high">{t("urgentCompany")}</span>}
-                        <span className="badge">{t("waiting")} {r.pet.daysWaiting} {t("days")}</span>
-                      </div>
-                      <button
-                        className="primary"
-                        data-testid={`start-foster-${r.pet.id}`}
-                        disabled={already}
-                        onClick={() => onAdopt(r.pet)}
-                      >
-                        {already ? t("alreadyInYard") : t("bringHome")}
-                      </button>
-                    </div>
-                  </article>
-                );
-              })}
-            </div>
+                    </article>
+                  );
+                })}
+              </div>
+            </section>
             <button className="ghost" onClick={() => setStep("prefs")}>{t("backToPrefs")}</button>
           </div>
         )}
