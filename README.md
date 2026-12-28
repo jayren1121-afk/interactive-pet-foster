@@ -1,16 +1,18 @@
-# FurEver 5-Day Foster
+# FurEver Interactive Pet
 
 Zero-token virtual foster pet and web sandbox for the Kaggle competition
 [PetFinder.my - AI Fur Good](https://www.kaggle.com/competitions/petfinder-ai-fur-good).
 
-The main screen is a cozy **pixel courtyard**. A compact **我要領養寵物**
+The main screen is a cozy **illustrated courtyard** with three switchable styles
+(繪本花園 / 水彩庭園 / 暖陽後院). Pixel pets still walk, sit, and nap on the lawn.
+A compact **我要領養寵物**
 popup collects personality chips, then an on-device matchmaker
 (cosine trait similarity + a PetFinder-schema **Adoption Urgency** model)
-ranks shelter dogs and cats. The chosen pixel pet lives in the courtyard in
-**5-day stays**. Shelter Desk and Cost & Models stay in the codebase, unmounted
-from the main view. At Day 5, Day 10, Day 15, and later milestones, the pet
-asks to head back — unless the visitor treats them to a simulated **$3 can
-of food** and stays **5 more days**. The gift is labeled as a demo payment
+ranks shelter dogs and cats. The chosen pixel pet lives in the courtyard as an interactive companion.
+Shelter Desk and Cost & Models stay in the codebase, unmounted from the main
+view. The UI does not announce a stay limit up front. When a milestone
+arrives, the pet asks to stay longer — unless the visitor treats them to a
+simulated **$3 can of food**. The gift is labeled as a demo payment
 and is 100% directed to PetFinder.my / the shelter.
 
 **Operating cost:** $0 LLM tokens, $0 GPU, static hosting only.
@@ -39,17 +41,17 @@ The rendered UI is currently **Taiwan Traditional Chinese** for review (`LOCALE 
 
 ## What to click (fresh-input path)
 
-1. Open the **像素庭院** home screen. Shelter pets wander in the yard.
+1. Open the **陽光庭院** home screen. Shelter pets wander in the yard. Switch courtyard style with **繪本花園 / 水彩庭園 / 暖陽後院**.
 2. Click **我要領養寵物** — a compact popup, not a full-screen form.
 3. Pick species, personality chips, and rhythm, then **AI 幫我推薦最合適的毛孩**.
-4. Choose **帶牠回家（寄養 5 天）**. The pet becomes the courtyard companion.
-5. 摸摸牠, 餵零食, 一起玩, drag. Use **快轉 → 第 5 天**.
-6. On the milestone card, either **請牠吃一個罐罐（$3）— 再多待 5 天！**
-   or **溫柔送牠畢業**. After extending, the HUD shows `第 6 / 10 天`.
+4. Choose **帶牠回家**. The pet becomes the courtyard companion.
+5. 摸摸牠, 餵零食, 一起玩, drag. The HUD shows **陪伴第 1 天**. Use **模擬快轉（測試用）**.
+6. On the milestone card, either **請牠吃一個罐罐（$3）— 再多陪我 5 天！**
+   or **溫柔道別（領取互動日記卡）**. After a gift, the HUD shows `陪伴第 6 天 · 已送 1 個罐罐`.
 
-Graduating opens the downloadable Foster Diary, a PetFinder.my profile
-placeholder, and a Foster Album stamp. Reaching Day 5 also unlocks the stamp,
-even if the visitor keeps extending.
+Saying goodbye opens the downloadable Interaction Diary, a PetFinder.my profile
+placeholder, and a Pet Album stamp. The stamp also unlocks when a milestone
+arrives, even if the visitor keeps extending.
 
 ## Sprites
 
@@ -70,9 +72,9 @@ redistribute the raw Kaggle starter CSVs.
 
 The $3 hook is a **competition demo**. No card is charged. Milestone copy:
 
-> 第 5 天到了，我差不多要回去了……省下一杯咖啡的錢（$3），請我吃一個罐罐，我就能再陪你多待 5 天！
+> 「這段時間好開心，我差不多要回去了……省下一杯咖啡的錢（$3），請我吃一個罐罐，我就能再多陪你 5 天！」
 
-This repeatable +5-day loop is a voluntary alternative to a forced subscription.
+This repeatable canned-food loop is a voluntary alternative to a forced subscription.
 
 ## License
 

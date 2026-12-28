@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from "react";
-import { t, extensionBadge, stateLabel } from "../i18n";
+import { t, companionshipLabel, extensionBadge, stateLabel } from "../i18n";
 import { BREEDS, breedLabel } from "../data/breeds";
 import { petBreed, petName } from "../data/display";
 import {
@@ -155,15 +155,8 @@ export default function FosterTab({
           <h2>{t("fosterTitle")} · {name}</h2>
           <p className="lead">{session.graduated ? t("stayEnded") : dayCaption(session.day, session.maxDays)}</p>
           <div className="stay-row">
-            <strong data-testid="day-progress">{t("dayProgress", { day: session.day, max: session.maxDays })}</strong>
+            <strong data-testid="day-progress">{companionshipLabel(session.day, session.cansGifted)}</strong>
             {badge && <span className="badge ok" data-testid="extend-badge">{badge}</span>}
-          </div>
-          <div className="day-pips">
-            {Array.from({ length: 5 }, (_, i) => {
-              const windowStart = session.maxDays - 4;
-              const dayNum = windowStart + i;
-              return <span key={dayNum} className={`pip ${session.day >= dayNum ? "on" : ""}`} />;
-            })}
           </div>
           <div
             className="stage"
@@ -201,7 +194,7 @@ export default function FosterTab({
               onClick={() => setFast(true)}
               disabled={fast || session.graduated || atMilestone(session)}
             >
-              {fast ? t("fastForwarding", { max: session.maxDays }) : t("fastForward", { max: session.maxDays })}
+              {fast ? t("fastForwarding") : t("fastForward")}
             </button>
             <button className="ghost" onClick={onStartOver}>{t("startOver")}</button>
           </div>

@@ -2,7 +2,7 @@
   "name": "furever-5-day-foster",
   "version": "1.0.0",
   "private": true,
-  "description": "FurEver 5-Day Foster — zero-token virtual foster pet and fundraising sandbox for PetFinder.my",
+  "description": "FurEver Interactive Pet — zero-token virtual pet and fundraising sandbox for PetFinder.my",
   "license": "MIT",
   "type": "module",
   "main": "electron/main.cjs",
@@ -17,7 +17,7 @@
   },
   "build": {
     "appId": "my.petfinder.furever.foster",
-    "productName": "FurEver 5-Day Foster",
+    "productName": "FurEver Interactive Pet",
     "directories": {
       "output": "release"
     },

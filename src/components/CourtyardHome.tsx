@@ -1,6 +1,12 @@
 import { useEffect, useMemo, useRef, useState } from "react";
+import {
+  COURTYARD_STYLES,
+  loadCourtyardStyle,
+  saveCourtyardStyle,
+  type CourtyardStyle,
+} from "../courtyard";
 import { petName } from "../data/display";
-import { extensionBadge, t } from "../i18n";
+import { companionshipLabel, t } from "../i18n";
 import {
   applyInteraction,
   dayCaption,
@@ -40,6 +46,7 @@ export default function CourtyardHome({
   const [showAlbum, setShowAlbum] = useState(false);
   const [showMilestone, setShowMilestone] = useState(false);
   const [showGraduate, setShowGraduate] = useState(false);
+  const [theme, setTheme] = useState<CourtyardStyle>(loadCourtyardStyle);
   const sessionRef = useRef(session);
   const petRef = useRef(pet);
   const fastRef = useRef(fast);
@@ -108,7 +115,6 @@ export default function CourtyardHome({
   }, [session, fast, onGraduate, pet?.breedId]);
 
   const name = pet ? petName(pet) : "";
-  const badge = session ? extensionBadge(session.cansGifted) : "";
   const tummy = session ? Math.max(0, 100 - session.hunger) : 0;
   const active = Boolean(pet && session && !session.graduated);
 
@@ -168,7 +174,24 @@ export default function CourtyardHome({
         }}
         onMouseLeave={() => setCursorX(null)}
       >
-        <CourtyardScene pets={yardPets} />
+        <CourtyardScene pets={yardPets} style={theme} />
+        <div className="theme-switcher" data-testid="theme-switcher" role="group" aria-label={t("themeSwitcher")}>
+          {COURTYARD_STYLES.map((id) => (
+            <button
+              key={id}
+              type="button"
+              className={theme === id ? "picked" : ""}
+              data-testid={`theme-${id}`}
+              aria-pressed={theme === id}
+              onClick={() => {
+                setTheme(id);
+                saveCourtyardStyle(id);
+              }}
+            >
+              {t(id === "storybook" ? "themeStorybook" : id === "watercolor" ? "themeWatercolor" : "themeGoldenDeck")}
+            </button>
+          ))}
+        </div>
         {active && pet && session && (
           <PixelPet
             breedId={pet.breedId}
@@ -192,8 +215,8 @@ export default function CourtyardHome({
         {active && session ? (
           <>
             <div className="hud-status">
-              <strong data-testid="day-progress">{t("dayProgress", { day: session.day, max: session.maxDays })}</strong>
-              {badge && <span className="badge ok" data-testid="extend-badge">{badge}</span>}
+              <strong data-testid="day-progress">{companionshipLabel(session.day, session.cansGifted)}</strong>
+              {session.cansGifted > 0 && <span className="badge ok" data-testid="extend-badge">{t(session.cansGifted === 1 ? "extendedBadge" : "extendedBadgePlural", { n: session.cansGifted })}</span>}
               <span>{t("trust")} {Math.round(session.trust)}</span>
               <span>{t("hunger")} {Math.round(tummy)}</span>
               <span>{t("energy")} {Math.round(session.energy)}</span>
@@ -208,7 +231,7 @@ export default function CourtyardHome({
                 onClick={() => setFast(true)}
                 disabled={fast || atMilestone(session)}
               >
-                {fast ? t("fastForwarding", { max: session.maxDays }) : t("fastForward", { max: session.maxDays })}
+                {fast ? t("fastForwarding") : t("fastForward")}
               </button>
               <button className="ghost" data-testid="btn-album" onClick={() => setShowAlbum(true)}>{t("albumOpen")}</button>
             </div>

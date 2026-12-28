@@ -92,7 +92,7 @@ const BUBBLES_EN: Record<string, string[]> = {
   chase: ["Cursor! Cursor!", "I can catch that.", "Play is a kind of hello."],
   hungry: ["Is it treat o'clock?", "My bowl looks philosophical."],
   night: ["The lamp is nice.", "Night shift nap soon."],
-  milestone: ["Day {day} is here — a can of food would let me stay 5 more days."],
+  milestone: ["Can I stay a little longer? A can of food would help."],
 };
 
 const BUBBLES_ZH: Record<string, string[]> = {
@@ -104,7 +104,7 @@ const BUBBLES_ZH: Record<string, string[]> = {
   chase: ["游標！游標！", "我抓得到。", "玩耍也是一種打招呼。"],
   hungry: ["現在是零食時間了嗎？", "我的碗看起來好哲學。"],
   night: ["這盞燈真好。", "夜班午睡快開始了。"],
-  milestone: ["第 {day} 天到了——請我吃一個罐罐，我就能再多待 5 天。"],
+  milestone: ["可以再多陪我一下嗎？請我吃一個罐罐吧。"],
 };
 
 function bubbles(): Record<string, string[]> {
@@ -188,8 +188,8 @@ export function dayCaption(day: number, maxDays: number): string {
     if (day === 2) return "第 2 天 · 日常開始有了形狀。";
     if (day === 3) return "第 3 天 · 信任慢慢出現。";
     if (day === 4) return "第 4 天 · 幾乎像家人了。";
-    if (day % 5 === 1) return `第 ${day} 天 · 一個新的罐罐，再五個溫暖的日子。`;
-    if (day % 5 === 0) return `第 ${day} 天 · 差不多該一起做決定了。`;
+    if (day % 5 === 1) return `陪伴第 ${day} 天 · 謝謝你的罐罐，我們繼續一起玩。`;
+    if (day % 5 === 0) return `陪伴第 ${day} 天 · 今天想跟你多待一會兒。`;
     return `第 ${day} 天 · 我還在這裡，還在學你的腳步聲。`;
   }
   if (day >= maxDays) return `Day ${day} · A warm pause before the next chapter.`;
@@ -197,7 +197,7 @@ export function dayCaption(day: number, maxDays: number): string {
   if (day === 2) return "Day 2 · Routines start to stick.";
   if (day === 3) return "Day 3 · Trust is showing.";
   if (day === 4) return "Day 4 · Almost family.";
-  if (day % 5 === 1) return `Day ${day} · A fresh can of food, and five more cozy days.`;
-  if (day % 5 === 0) return `Day ${day} · Almost time to decide together.`;
+  if (day % 5 === 1) return `Day ${day} together · Thank you for the can. Let's keep playing.`;
+  if (day % 5 === 0) return `Day ${day} together · I hope we can stay a little longer.`;
   return `Day ${day} · Still here, still learning your footsteps.`;
 }
