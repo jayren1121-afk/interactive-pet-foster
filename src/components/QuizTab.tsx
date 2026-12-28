@@ -1,4 +1,5 @@
 import { useMemo, useState } from "react";
+import { petBreed, petCity, petName } from "../data/display";
 import { t } from "../i18n";
 import { formatMatchLine, matchPets } from "../ml/matchmaker";
 import { spriteUrl } from "../pet/sprites";
@@ -41,13 +42,13 @@ export default function QuizTab({ roster, saved, onSave, onFoster }: Props) {
           {results.map((r, i) => (
             <article key={r.pet.id} className={`pet-card ${i === 0 ? "featured" : ""}`}>
               <img className="pixel" src={spriteUrl(r.pet.breedId, "sit")} alt="" />
-              <h3 style={{ margin: "6px 0" }}>{r.pet.name}</h3>
+              <h3 style={{ margin: "6px 0" }}>{petName(r.pet)}</h3>
               <div className="meta">
-                {r.pet.breedEn} · {r.pet.city}
+                {petBreed(r.pet)} · {petCity(r.pet)}
               </div>
               <p><strong>{formatMatchLine(r)}</strong></p>
               <span className={`badge ${r.urgency >= 0.58 ? "high" : ""}`}>
-                {t("waiting")}: {r.pet.daysWaiting} {t("days")}
+                {t("waiting")} {r.pet.daysWaiting} {t("days")}
               </span>
               <p className="meta">{t("matchExplain")}</p>
               <ul className="meta">

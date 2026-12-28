@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from "react";
+import { LOCALE } from "../i18n";
 import { poseFor } from "../pet/behavior";
 import { spriteUrl } from "../pet/sprites";
 import type { PetState } from "../types";
@@ -77,7 +78,7 @@ export default function PixelPet({ breedId, state, facing, x, bubble, widget, on
         ))}
         {state === "sleep" && (
           <span className="zzz" style={{ left: 86, top: 10, transform: `scaleX(${facing})` }}>
-            Zzz
+            {LOCALE === "zh" ? "呼呼" : "Zzz"}
           </span>
         )}
       </div>

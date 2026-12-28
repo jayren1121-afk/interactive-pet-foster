@@ -1,4 +1,5 @@
 import { useMemo } from "react";
+import { petName, petShelter, petStory } from "../data/display";
 import { t } from "../i18n";
 import { spriteUrl } from "../pet/sprites";
 import type { FosterSession, ShelterPet } from "../types";
@@ -17,6 +18,8 @@ export default function FarewellModal({ pet, session, mode, onExtend, onGraduate
     () => `FE-${pet.id.toUpperCase()}-${session.startedAt.toString().slice(-6)}-${session.cansGifted}`,
     [pet.id, session.startedAt, session.cansGifted],
   );
+  const name = petName(pet);
+  const fontStack = '"Noto Sans TC", "WenQuanYi Micro Hei", Nunito, sans-serif';
 
   function downloadDiary() {
     const canvas = document.createElement("canvas");
@@ -34,17 +37,17 @@ export default function FarewellModal({ pet, session, mode, onExtend, onGraduate
       ctx.imageSmoothingEnabled = false;
       ctx.drawImage(img, 40, 40, 148, 148);
       ctx.fillStyle = "#3c3028";
-      ctx.font = "bold 28px Nunito, sans-serif";
-      ctx.fillText(`${pet.name} · Foster Diary`, 224, 70);
-      ctx.font = "18px Nunito, sans-serif";
-      ctx.fillText(`Day ${session.day} / ${session.maxDays} · ${session.cansGifted} cans gifted`, 224, 110);
-      ctx.fillText(`${session.pets} pats · ${session.feeds} treats · ${session.plays} plays`, 224, 140);
-      ctx.fillText(`Trust ${session.trust}/100`, 224, 170);
-      ctx.fillText(pet.shelter, 224, 200);
-      ctx.font = "16px Nunito, sans-serif";
-      wrapText(ctx, pet.storyEn, 40, 250, 560, 22);
+      ctx.font = `bold 28px ${fontStack}`;
+      ctx.fillText(t("diaryCanvasTitle", { name }), 224, 70);
+      ctx.font = `18px ${fontStack}`;
+      ctx.fillText(t("diaryCanvasStay", { day: session.day, max: session.maxDays, n: session.cansGifted }), 224, 110);
+      ctx.fillText(t("diaryCanvasStats", { pets: session.pets, feeds: session.feeds, plays: session.plays }), 224, 140);
+      ctx.fillText(t("diaryCanvasTrust", { trust: session.trust }), 224, 170);
+      ctx.fillText(petShelter(pet), 224, 200);
+      ctx.font = `16px ${fontStack}`;
+      wrapText(ctx, petStory(pet), 40, 250, 560, 22);
       ctx.fillStyle = "#c4653d";
-      ctx.fillText("FurEver · PetFinder.my demo", 40, 370);
+      ctx.fillText(t("diaryCanvasFooter"), 40, 370);
       const a = document.createElement("a");
       a.href = canvas.toDataURL("image/png");
       a.download = `${pet.id}-foster-diary.png`;
@@ -58,7 +61,7 @@ export default function FarewellModal({ pet, session, mode, onExtend, onGraduate
         <div className="modal">
           <h2>{t("milestoneTitle", { day: session.maxDays })}</h2>
           <p>
-            <strong>{pet.name}:</strong> {t("milestoneBody", { day: session.maxDays })}
+            <strong>{name}</strong> {t("milestoneBody", { day: session.maxDays })}
           </p>
           <p>
             <span className="sim-tag">{t("simulated")}</span>
@@ -81,10 +84,10 @@ export default function FarewellModal({ pet, session, mode, onExtend, onGraduate
     <div className="modal-back" role="dialog" aria-modal="true" data-testid="graduate-modal">
       <div className="modal">
         <div className="modal-head">
-          <h2>{t("graduateTitle", { name: pet.name })}</h2>
+          <h2>{t("graduateTitle", { name })}</h2>
           <button className="ghost" data-testid="graduate-close" onClick={onCloseGraduate}>{t("close")}</button>
         </div>
-        <p>{t("graduateBody", { name: pet.name })}</p>
+        <p>{t("graduateBody", { name })}</p>
         <div className="diary">
           <img className="pixel" src={spriteUrl(pet.breedId, "happy")} alt="" width={96} height={96} />
           <h3>{t("diaryTitle")}</h3>
@@ -102,7 +105,7 @@ export default function FarewellModal({ pet, session, mode, onExtend, onGraduate
         {session.cansGifted > 0 && (
           <div className="receipt" style={{ marginTop: 12 }}>
             <strong>{t("receiptTitle")}</strong>
-            <p>{t("receiptBody", { name: pet.name })}</p>
+            <p>{t("receiptBody", { name })}</p>
             <p className="mono">{t("receiptId")}: {receiptId}</p>
           </div>
         )}

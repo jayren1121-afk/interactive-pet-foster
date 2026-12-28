@@ -1,3 +1,4 @@
+import { LOCALE } from "../i18n";
 import type { FosterSession, PetState, Pose, ShelterPet } from "../types";
 
 export interface BehaviorMind {
@@ -82,7 +83,7 @@ function habitAffinity(session: FosterSession): number {
   return Math.min(0.25, near * 0.04);
 }
 
-const BUBBLES: Record<string, string[]> = {
+const BUBBLES_EN: Record<string, string[]> = {
   sit: ["Just watching the room.", "Is this my spot now?", "I can sit. I am sitting."],
   walk: ["Sniff patrol.", "Left, then right, then you.", "The floor is interesting."],
   happy: ["That pat landed perfectly.", "Heart acquired.", "Again? Yes again."],
@@ -94,14 +95,31 @@ const BUBBLES: Record<string, string[]> = {
   milestone: ["Day {day} is here — a can of food would let me stay 5 more days."],
 };
 
+const BUBBLES_ZH: Record<string, string[]> = {
+  sit: ["我在看這個房間。", "這裡現在是我的位置了嗎？", "我會坐下。我正在坐下。"],
+  walk: ["嗅聞巡邏中。", "先左邊，再右邊，然後是你。", "地板好有趣。"],
+  happy: ["這一摸摸剛剛好。", "愛心收到了。", "再一次？好，再一次。"],
+  sleep: ["呼呼……在做犬舍的夢。", "再曬五分鐘太陽。", "不要移動那塊暖暖的地板。"],
+  hide: ["我是一小片影子。", "第 {day} 天，我還在認識你。", "請用溫柔的聲音。"],
+  chase: ["游標！游標！", "我抓得到。", "玩耍也是一種打招呼。"],
+  hungry: ["現在是零食時間了嗎？", "我的碗看起來好哲學。"],
+  night: ["這盞燈真好。", "夜班午睡快開始了。"],
+  milestone: ["第 {day} 天到了——請我吃一個罐罐，我就能再多待 5 天。"],
+};
+
+function bubbles(): Record<string, string[]> {
+  return LOCALE === "zh" ? BUBBLES_ZH : BUBBLES_EN;
+}
+
 export function pickBubble(pet: ShelterPet, session: FosterSession, state: PetState): string {
+  const table = bubbles();
   if (!session.graduated && session.day >= session.maxDays && Math.random() < 0.55) {
-    return BUBBLES.milestone[0].replace("{day}", String(session.maxDays));
+    return table.milestone[0].replace("{day}", String(session.maxDays));
   }
-  if (session.hunger > 72 && Math.random() < 0.5) return pick(BUBBLES.hungry);
+  if (session.hunger > 72 && Math.random() < 0.5) return pick(table.hungry);
   const hour = new Date().getHours();
-  if ((hour >= 22 || hour < 7) && Math.random() < 0.4) return pick(BUBBLES.night);
-  const line = pick(BUBBLES[state] ?? BUBBLES.sit);
+  if ((hour >= 22 || hour < 7) && Math.random() < 0.4) return pick(table.night);
+  const line = pick(table[state] ?? table.sit);
   return line.replace("{day}", String(session.day)).replace("{name}", pet.name);
 }
 
@@ -164,6 +182,16 @@ function clamp(v: number, lo: number, hi: number): number {
 }
 
 export function dayCaption(day: number, maxDays: number): string {
+  if (LOCALE === "zh") {
+    if (day >= maxDays) return `第 ${day} 天 · 下一章開始前，先溫柔停一下。`;
+    if (day === 1) return "第 1 天 · 新的氣味。請溫柔一點。";
+    if (day === 2) return "第 2 天 · 日常開始有了形狀。";
+    if (day === 3) return "第 3 天 · 信任慢慢出現。";
+    if (day === 4) return "第 4 天 · 幾乎像家人了。";
+    if (day % 5 === 1) return `第 ${day} 天 · 一個新的罐罐，再五個溫暖的日子。`;
+    if (day % 5 === 0) return `第 ${day} 天 · 差不多該一起做決定了。`;
+    return `第 ${day} 天 · 我還在這裡，還在學你的腳步聲。`;
+  }
   if (day >= maxDays) return `Day ${day} · A warm pause before the next chapter.`;
   if (day === 1) return "Day 1 · New smells. Stay gentle.";
   if (day === 2) return "Day 2 · Routines start to stick.";

@@ -33,20 +33,19 @@ python3 -m pip install -r ml/requirements.txt
 python3 ml/train_models.py
 ```
 
-The UI is English throughout.
+The rendered UI is currently **Taiwan Traditional Chinese** for review (`LOCALE = "zh"` in `src/i18n.ts` and `electron/locale.cjs`). Flip both constants to `"en"` to restore the English Kaggle UI. English strings stay in the locale tables.
 
 ## What to click (fresh-input path)
 
-1. **Match** — five questions → ranked shelter roster with explainability
-   (`94% Soulmate Match · High Shelter Priority`).
-2. **Foster** — pat, feed, play, drag, park. Use
-   **Fast-Forward → Day 5** to reach the first milestone in under 30 seconds.
-3. On the milestone card, either **Treat to a can of food ($3) — Stay +5 more days!**
-   or **Send off with love (Graduate)**.
-4. After extending, the desk shows `Day 6 / 10` and **Fast-Forward → Day 10**.
-5. **Shelter Desk** — type a brand-new pet. Trait NLP and urgency run in the
+1. **配對測驗** — five questions → ranked shelter roster with explainability.
+2. **寄養桌寵** — 摸摸牠, 餵零食, 一起玩, drag, 停靠角落. Use
+   **快轉 → 第 5 天** to reach the first milestone in under 30 seconds.
+3. On the milestone card, either **請牠吃一個罐罐（$3）— 再多待 5 天！**
+   or **溫柔送牠畢業（領取寄養日記卡）**.
+4. After extending, the desk shows `第 6 / 10 天` and **快轉 → 第 10 天**.
+5. **收容所建檔** — type a brand-new pet. Trait NLP and urgency run in the
    browser; you can foster that listing immediately.
-6. **Cost & Models** — live urgency features, logistic coefficients, Markov
+6. **成本與模型** — live urgency features, logistic coefficients, Markov
    behavior weights, and the $0 cost table.
 
 Graduating opens the downloadable Foster Diary, a PetFinder.my profile
@@ -72,7 +71,7 @@ redistribute the raw Kaggle starter CSVs.
 
 The $3 hook is a **competition demo**. No card is charged. Milestone copy:
 
-> Day 5 is here — time for me to head back… Save the price of a cup of coffee ($3) to treat me to a can of food, and I can stay with you for 5 more days!
+> 第 5 天到了，我差不多要回去了……省下一杯咖啡的錢（$3），請我吃一個罐罐，我就能再陪你多待 5 天！
 
 This repeatable +5-day loop is a voluntary alternative to a forced subscription.
 

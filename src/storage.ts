@@ -1,3 +1,4 @@
+import { t } from "./i18n";
 import type { AlbumState, FosterSession, QuizAnswers, ShelterPet } from "./types";
 
 const KEY = "furever-v2";
@@ -86,7 +87,7 @@ export function extendStay(session: FosterSession, petName: string): FosterSessi
     milestoneSeen: false,
     memories: [
       ...session.memories,
-      `Canned-food gift for ${petName} · stay extended to Day ${nextMax}`,
+      t("memoryCan", { name: petName, max: nextMax }),
     ].slice(-16),
     habits: [...session.habits, { hour: new Date().getHours(), kind: "can" as const, at: Date.now() }].slice(-40),
   };

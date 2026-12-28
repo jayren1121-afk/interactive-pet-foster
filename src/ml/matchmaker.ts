@@ -1,3 +1,4 @@
+import { t } from "../i18n";
 import { modelWeights, scoreUrgency, urgencyBand } from "./urgency";
 import type { MatchResult, QuizAnswers, ShelterPet, TraitVector } from "../types";
 
@@ -50,24 +51,24 @@ export function cosine(a: number[], b: number[]): number {
 
 function reasons(pet: ShelterPet, answers: QuizAnswers, compat: number, urgency: number): string[] {
   const lines: string[] = [];
-  if (compat >= 0.9) lines.push("Trait vectors line up closely with your quiz.");
+  if (compat >= 0.9) lines.push(t("reasonCompat"));
   if (answers.activity === "couch" && pet.traits.calm > 0.7) {
-    lines.push("A calmer pace matches sofa-and-window days.");
+    lines.push(t("reasonCalm"));
   }
   if (answers.activity === "adventure" && pet.traits.energy > 0.7) {
-    lines.push("High energy fits a home that actually goes outside.");
+    lines.push(t("reasonEnergy"));
   }
   if (answers.affection === "velcro" && pet.traits.affection > 0.75) {
-    lines.push("This pet wants the velcro kind of company.");
+    lines.push(t("reasonVelcro"));
   }
   if (answers.space === "apartment" && pet.traits.energy < 0.55) {
-    lines.push("Apartment-scale energy — easier indoor foster.");
+    lines.push(t("reasonApartment"));
   }
-  if (pet.ageMonths >= 84) lines.push("Senior listing — urgency model raises shelter priority.");
-  if (pet.mixed) lines.push("Mixed / domestic breed, historically slower to leave the kennel.");
-  if (pet.daysWaiting >= 60) lines.push(`Already waiting ${pet.daysWaiting} days.`);
-  if (urgencyBand(urgency) === "high") lines.push("High shelter priority on the blended urgency score.");
-  if (lines.length === 0) lines.push("Balanced compatibility with a fair shelter-priority blend.");
+  if (pet.ageMonths >= 84) lines.push(t("reasonSenior"));
+  if (pet.mixed) lines.push(t("reasonMixed"));
+  if (pet.daysWaiting >= 60) lines.push(t("reasonWait", { days: pet.daysWaiting }));
+  if (urgencyBand(urgency) === "high") lines.push(t("reasonUrgency"));
+  if (lines.length === 0) lines.push(t("reasonBalanced"));
   return lines;
 }
 
@@ -99,6 +100,6 @@ export function matchPets(answers: QuizAnswers, roster: ShelterPet[]): MatchResu
 export function formatMatchLine(result: MatchResult): string {
   const band = urgencyBand(result.urgency);
   const priority =
-    band === "high" ? "High Shelter Priority" : band === "medium" ? "Shelter Priority" : "Steady listing";
-  return `${result.percent}% Soulmate Match · ${priority}`;
+    band === "high" ? t("highPriority") : band === "medium" ? t("mediumPriority") : t("lowPriority");
+  return `${result.percent}% ${t("soulmate")} · ${priority}`;
 }

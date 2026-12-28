@@ -1,6 +1,6 @@
 import { useMemo, useState } from "react";
-import { BREEDS, breedById } from "../data/breeds";
-import { t } from "../i18n";
+import { BREEDS, breedById, breedLabel } from "../data/breeds";
+import { bandLabel, t } from "../i18n";
 import { extractTraits, traitLabels } from "../ml/nlp";
 import { scoreUrgency, urgencyBand } from "../ml/urgency";
 import { spriteUrl } from "../pet/sprites";
@@ -11,12 +11,12 @@ interface Props {
 }
 
 export default function AddPetTab({ onAdd }: Props) {
-  const [name, setName] = useState("Judge Pup");
+  const [name, setName] = useState(t("defaultJudgeName"));
   const [species, setSpecies] = useState<Species>("dog");
   const [breedId, setBreedId] = useState("dog_01_mixed_breed");
   const [ageMonths, setAgeMonths] = useState(30);
-  const [city, setCity] = useState("Kuala Lumpur");
-  const [story, setStory] = useState("Shy mixed-breed rescue, warming up after quiet evenings. Gentle and a little playful.");
+  const [city, setCity] = useState(t("defaultJudgeCity"));
+  const [story, setStory] = useState(t("defaultJudgeStory"));
   const [vaccinated, setVaccinated] = useState(true);
   const [dewormed, setDewormed] = useState(true);
   const [sterilized, setSterilized] = useState(false);
@@ -35,7 +35,7 @@ export default function AddPetTab({ onAdd }: Props) {
       ageMonths,
       gender: "female",
       city,
-      shelter: `${city} Shelter Desk`,
+      shelter: t("shelterDeskSuffix", { city }),
       vaccinated,
       dewormed,
       sterilized,
@@ -53,6 +53,7 @@ export default function AddPetTab({ onAdd }: Props) {
 
   const urgency = scoreUrgency(preview);
   const labels = traitLabels(traits);
+  const band = urgencyBand(urgency.blended);
 
   return (
     <section className="card">
@@ -85,7 +86,7 @@ export default function AddPetTab({ onAdd }: Props) {
           <label className="field">{t("fieldBreed")}
             <select value={breedId} onChange={(e) => setBreedId(e.target.value)}>
               {breeds.map((b) => (
-                <option key={b.id} value={b.id}>{b.nameEn}</option>
+                <option key={b.id} value={b.id}>{breedLabel(b)}</option>
               ))}
             </select>
           </label>
@@ -119,18 +120,19 @@ export default function AddPetTab({ onAdd }: Props) {
           <h3>{name || "—"}</h3>
           <p className="meta">{t("nlpPreview")}</p>
           <div>
-            {labels.length ? labels.map((l) => <span className="badge" key={l}>{l}</span>) : <span className="badge">balanced</span>}
+            {labels.length ? labels.map((l) => <span className="badge" key={l}>{l}</span>) : <span className="badge">{t("balanced")}</span>}
           </div>
           <p className="mono">
-            E {traits.energy.toFixed(2)} · A {traits.affection.toFixed(2)} · C {traits.calm.toFixed(2)} · S {traits.shyness.toFixed(2)}
+            {t("traitEnergy")} {traits.energy.toFixed(2)} · {t("traitAffection")} {traits.affection.toFixed(2)} · {t("traitCalm")} {traits.calm.toFixed(2)} · {t("traitShy")} {traits.shyness.toFixed(2)}
           </p>
           <p>
             <strong>{t("urgencyPreview")}: {(urgency.blended * 100).toFixed(0)}%</strong>
-            <span className={`badge ${urgencyBand(urgency.blended) === "high" ? "high" : ""}`}>
-              {urgencyBand(urgency.blended)}
+            {" "}
+            <span className={`badge ${band === "high" ? "high" : ""}`}>
+              {bandLabel(band)}
             </span>
           </p>
-          <p className="meta">P(slow adopt) {(urgency.probability * 100).toFixed(1)}%</p>
+          <p className="meta">{t("slowAdopt")} {(urgency.probability * 100).toFixed(1)}%</p>
         </aside>
       </div>
     </section>

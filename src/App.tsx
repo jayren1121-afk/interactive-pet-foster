@@ -5,7 +5,7 @@ import QuizTab from "./components/QuizTab";
 import TransparencyTab from "./components/TransparencyTab";
 import WidgetApp from "./components/WidgetApp";
 import { SEED_ROSTER } from "./data/roster";
-import { t } from "./i18n";
+import { htmlLang, t } from "./i18n";
 import { spriteUrl } from "./pet/sprites";
 import { loadState, newSession, saveState } from "./storage";
 import type { FosterSession, QuizAnswers, ShelterPet, TabId } from "./types";
@@ -30,7 +30,8 @@ function CompanionApp() {
 
   useEffect(() => {
     saveState({ quiz, customPets, session, album: { stamps } });
-    document.documentElement.lang = "en";
+    document.documentElement.lang = htmlLang();
+    document.title = `${t("brand")} ${t("brandSub")}`;
   }, [quiz, customPets, session, stamps]);
 
   const onSession = useCallback((next: FosterSession) => setSession(next), []);

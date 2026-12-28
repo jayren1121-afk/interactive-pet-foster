@@ -14,7 +14,7 @@
   --heart: #f28aa0;
   --shadow: 0 10px 30px rgba(90, 58, 32, 0.08);
   --pixel: "Press Start 2P", ui-monospace, monospace;
-  --sans: "Nunito", "Segoe UI", sans-serif;
+  --sans: "Noto Sans TC", "WenQuanYi Micro Hei", "PingFang TC", "Microsoft JhengHei", "Nunito", "Segoe UI", sans-serif;
 }
 
 * { box-sizing: border-box; }
@@ -210,7 +210,7 @@ img.pixel {
   pointer-events: none;
 }
 .heart { color: var(--heart); animation: floaty 0.9s ease forwards; }
-.zzz { color: #d7e4ff; animation: zzz 1.6s ease infinite; }
+.zzz { color: #d7e4ff; animation: zzz 1.6s ease infinite; font-family: var(--sans); }
 
 .bubble {
   position: absolute;

@@ -1,5 +1,6 @@
 const { app, BrowserWindow, Tray, Menu, ipcMain, screen, nativeImage } = require("electron");
 const path = require("path");
+const { t } = require("./locale.cjs");
 
 const isDev = !app.isPackaged;
 let companionWin = null;
@@ -29,7 +30,7 @@ function createCompanion() {
     height: 820,
     minWidth: 880,
     minHeight: 640,
-    title: "FurEver 5-Day Foster",
+    title: t("appTitle"),
     backgroundColor: "#fbf4e8",
     webPreferences: {
       preload: path.join(__dirname, "preload.cjs"),
@@ -85,14 +86,14 @@ function buildTray() {
   const iconPath = path.join(__dirname, "..", app.isPackaged ? "dist" : "public", "favicon.png");
   const image = nativeImage.createFromPath(iconPath).resize({ width: 18, height: 18 });
   tray = new Tray(image);
-  tray.setToolTip("FurEver 5-Day Foster");
+  tray.setToolTip(t("trayTip"));
   tray.setContextMenu(
     Menu.buildFromTemplate([
-      { label: "Open companion", click: () => createCompanion() },
-      { label: "Show desktop pet", click: () => { if (!petWin) createPetWindow(); else petWin.show(); } },
-      { label: "Park pet in corner", click: () => parkPet() },
+      { label: t("openCompanion"), click: () => createCompanion() },
+      { label: t("showPet"), click: () => { if (!petWin) createPetWindow(); else petWin.show(); } },
+      { label: t("parkPet"), click: () => parkPet() },
       { type: "separator" },
-      { label: "Quit", click: () => app.quit() },
+      { label: t("quit"), click: () => app.quit() },
     ]),
   );
   tray.on("click", () => createCompanion());

@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from "react";
-import { t, extensionBadge } from "../i18n";
-import { BREEDS } from "../data/breeds";
+import { t, extensionBadge, stateLabel } from "../i18n";
+import { BREEDS, breedLabel } from "../data/breeds";
+import { petBreed, petName } from "../data/display";
 import {
   applyInteraction,
   dayCaption,
@@ -109,7 +110,7 @@ export default function FosterTab({
     );
   }
 
-  const name = pet.name;
+  const name = petName(pet);
   const badge = extensionBadge(session.cansGifted);
   const tummy = Math.max(0, 100 - session.hunger);
 
@@ -126,16 +127,16 @@ export default function FosterTab({
       hunger: kind === "feed" ? Math.max(0, session.hunger - 22) : session.hunger,
       energy: kind === "play" ? Math.max(8, session.energy - 10) : Math.min(100, session.energy + 4),
       habits: [...session.habits, { hour: new Date().getHours(), kind, at: Date.now() }].slice(-40),
-      memories: [...session.memories, `${kind} · ${name}`].slice(-16),
+      memories: [...session.memories, t(kind === "pet" ? "memoryPet" : kind === "feed" ? "memoryFeed" : "memoryPlay", { name })].slice(-16),
     });
   }
 
   function handleExtend() {
     if (!session || !pet) return;
-    const next = extendStay(session, pet.name);
+    const next = extendStay(session, petName(pet));
     onSession(next);
     setShowMilestone(false);
-    setMind((m) => ({ ...m, state: "happy", bubble: "Thank you for the can. Five more days together!" }));
+    setMind((m) => ({ ...m, state: "happy", bubble: t("extendBubble") }));
     if (next.day >= 5) onGraduate(pet.breedId);
   }
 
@@ -207,13 +208,13 @@ export default function FosterTab({
         </div>
         <aside>
           <h3>{t("behavior")}</h3>
-          <p className="meta">{mind.state} · {pet.breedEn}</p>
+          <p className="meta">{stateLabel(mind.state)} · {petBreed(pet)}</p>
           {weights && (
             <table className="weights">
               <thead><tr><th>{t("markov")}</th><th></th></tr></thead>
               <tbody>
                 {Object.entries(weights).map(([k, v]) => (
-                  <tr key={k}><td>{k}</td><td>{v.toFixed(2)}</td></tr>
+                  <tr key={k}><td>{stateLabel(k)}</td><td>{v.toFixed(2)}</td></tr>
                 ))}
               </tbody>
             </table>
@@ -226,7 +227,7 @@ export default function FosterTab({
               return (
                 <div key={b.id} className={`stamp ${got ? "got" : ""}`}>
                   <img className="pixel" src={spriteUrl(b.id, got ? "happy" : "sit")} alt="" />
-                  <small>{b.nameEn}</small>
+                  <small>{breedLabel(b)}</small>
                 </div>
               );
             })}

@@ -1,5 +1,6 @@
 import { useEffect, useState } from "react";
 import { SEED_ROSTER } from "../data/roster";
+import { htmlLang, t } from "../i18n";
 import { applyInteraction, initialMind, tickMind, type BehaviorMind } from "../pet/behavior";
 import { loadState, newSession, saveState } from "../storage";
 import type { FosterSession, ShelterPet } from "../types";
@@ -16,6 +17,8 @@ export default function WidgetApp() {
   useEffect(() => {
     document.body.style.background = "transparent";
     document.documentElement.style.background = "transparent";
+    document.documentElement.lang = htmlLang();
+    document.title = `${t("brand")} ${t("brandSub")}`;
   }, []);
 
   useEffect(() => {
@@ -58,11 +61,11 @@ export default function WidgetApp() {
     <div className="widget-root">
       <div className="stage">
         <div className="widget-menu">
-          <button className="ghost" onClick={() => window.fureverDesktop?.openCompanion()}>UI</button>
+          <button className="ghost" onClick={() => window.fureverDesktop?.openCompanion()}>{t("widgetUi")}</button>
           <button className="ghost" onClick={() => {
             setMind((m) => ({ ...m, parked: true, state: "sit" }));
             window.fureverDesktop?.parkPet();
-          }}>Park</button>
+          }}>{t("widgetPark")}</button>
         </div>
         <PixelPet
           breedId={pet.breedId}
