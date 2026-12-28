@@ -8,7 +8,7 @@ import {
 import { breedSpriteSize } from "../data/breedScale";
 import { petName } from "../data/display";
 import { desktopBridge, summonAndWatchFocus } from "../desktopLaunch";
-import { companionshipLabel, t } from "../i18n";
+import { t } from "../i18n";
 import {
   applyInteraction,
   dayCaption,
@@ -263,7 +263,6 @@ export default function CourtyardHome({
   }, [throwMode]);
 
   const name = focusedPet ? petName(focusedPet) : "";
-  const tummy = focusedSession ? Math.max(0, 100 - focusedSession.hunger) : 0;
   const active = Boolean(focusedPet && focusedSession && !focusedSession.graduated);
 
   function patchLive(petId: string, patch: (entry: LivePet) => LivePet) {
@@ -588,18 +587,6 @@ export default function CourtyardHome({
         )}
         {active && focusedSession && focusedPet ? (
           <>
-            <div className="hud-status">
-              <strong data-testid="day-progress">{companionshipLabel(focusedSession.day, focusedSession.cansGifted)}</strong>
-              {focusedSession.cansGifted > 0 && <span className="badge ok" data-testid="extend-badge">{t(focusedSession.cansGifted === 1 ? "extendedBadge" : "extendedBadgePlural", { n: focusedSession.cansGifted })}</span>}
-              <span>{t("trust")} {Math.round(focusedSession.trust)}</span>
-              <span>{t("hunger")} {Math.round(tummy)}</span>
-              <span>{t("energy")} {Math.round(focusedSession.energy)}</span>
-              {desktopPetId && (
-                <span className="badge ok" data-testid="desktop-indicator">
-                  {t("onDesktop")} · {petName(roster.find((pet) => pet.id === desktopPetId) ?? focusedPet)}
-                </span>
-              )}
-            </div>
             <div className="controls">
               <button className="primary" data-testid="btn-pet" onClick={() => interact("pet")}>{t("petPat")}</button>
               <button className="ghost" onClick={() => interact("feed")}>{t("feed")}</button>
