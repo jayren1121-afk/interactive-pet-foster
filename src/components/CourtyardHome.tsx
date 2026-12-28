@@ -7,6 +7,13 @@ import {
 } from "../courtyard";
 import { breedSpriteSize } from "../data/breedScale";
 import { petName } from "../data/display";
+import {
+  closeDesktopPip,
+  desktopBridge,
+  openOrReuseDesktopPip,
+  pipIsOpen,
+  syncDesktopPip,
+} from "../desktopPip";
 import { companionshipLabel, t } from "../i18n";
 import {
   applyInteraction,
@@ -20,6 +27,7 @@ import type { AdoptPrefs, FosterSession, ShelterPet } from "../types";
 import AdoptPopup from "./AdoptPopup";
 import AlbumPopup from "./AlbumPopup";
 import CourtyardScene from "./CourtyardScene";
+import DesktopPetCard from "./DesktopPetCard";
 import FarewellModal from "./FarewellModal";
 import PixelPet from "./PixelPet";
 
@@ -39,6 +47,7 @@ interface Props {
   onFoster: (pet: ShelterPet) => void;
   onFocusPet: (petId: string) => void;
   onDesktopPet: (petId: string) => void;
+  onClearDesktopPet: () => void;
   onSession: (session: FosterSession) => void;
   onGraduate: (breedId: string) => void;
   onReleasePet: (petId: string) => void;
@@ -60,7 +69,7 @@ function freshLive(index: number): LivePet {
 
 export default function CourtyardHome({
   roster, adoptedPets, focusedPetId, desktopPetId, album, prefs,
-  onSavePrefs, onFoster, onFocusPet, onDesktopPet, onSession, onGraduate, onReleasePet,
+  onSavePrefs, onFoster, onFocusPet, onDesktopPet, onClearDesktopPet, onSession, onGraduate, onReleasePet,
 }: Props) {
   const [live, setLive] = useState<Record<string, LivePet>>({});
   const [cursorX, setCursorX] = useState<number | null>(null);
@@ -71,6 +80,7 @@ export default function CourtyardHome({
   const [graduatePetId, setGraduatePetId] = useState<string | null>(null);
   const [theme, setTheme] = useState<CourtyardStyle>(loadCourtyardStyle);
   const [toast, setToast] = useState<string | null>(null);
+  const [pinnedDesktop, setPinnedDesktop] = useState(false);
   const adoptedRef = useRef(adoptedPets);
   const liveRef = useRef(live);
   const fastRef = useRef(fast);
@@ -86,7 +96,7 @@ export default function CourtyardHome({
     [adoptedPets.length, roster],
   );
   const courtyardPets = useMemo(() => {
-    const hideDesktop = Boolean(window.fureverDesktop && desktopPetId);
+    const hideDesktop = Boolean(desktopBridge() && desktopPetId);
     return adoptedPets
       .filter((session) => !session.graduated && !(hideDesktop && session.petId === desktopPetId))
       .map((session) => roster.find((pet) => pet.id === session.petId))
@@ -123,7 +133,7 @@ export default function CourtyardHome({
         const pet = roster.find((item) => item.id === session.petId);
         const currentLive = liveRef.current[session.petId];
         if (!pet || !currentLive) return;
-        const hideDesktop = Boolean(window.fureverDesktop && desktopPetId === session.petId);
+        const hideDesktop = Boolean(desktopBridge() && desktopPetId === session.petId);
         if (!hideDesktop) {
           setLive((current) => {
             const entry = current[session.petId];
@@ -240,10 +250,75 @@ export default function CourtyardHome({
     setGraduatePetId(milestonePet.id);
   }
 
-  function sendFocusedToDesktop() {
-    if (!focusedPet) return;
+  const desktopPet = desktopPetId ? roster.find((pet) => pet.id === desktopPetId) ?? null : null;
+  const desktopSession = sessionForPet(adoptedPets, desktopPetId);
+
+  function patDesktopPet() {
+    if (!desktopSession || desktopSession.graduated) return;
+    onSession({
+      ...desktopSession,
+      pets: desktopSession.pets + 1,
+      trust: Math.min(100, desktopSession.trust + 3),
+    });
+  }
+
+  function returnDesktopPet() {
+    closeDesktopPip();
+    setPinnedDesktop(false);
+    onClearDesktopPet();
+  }
+
+  useEffect(() => {
+    if (!desktopPet || !desktopSession || desktopSession.graduated) {
+      if (!desktopPetId) syncDesktopPip(null);
+      return;
+    }
+    syncDesktopPip({
+      pet: desktopPet,
+      session: desktopSession,
+      onPat: patDesktopPet,
+      onReturn: returnDesktopPet,
+    });
+  }, [desktopPet, desktopSession, desktopPetId]);
+
+  async function sendFocusedToDesktop() {
+    if (!focusedPet || !focusedSession) return;
+    const swapping = Boolean(desktopPetId && desktopPetId !== focusedPet.id);
+    const payload = {
+      pet: focusedPet,
+      session: focusedSession,
+      onPat: () => {
+        onSession({
+          ...focusedSession,
+          pets: focusedSession.pets + 1,
+          trust: Math.min(100, focusedSession.trust + 3),
+        });
+      },
+      onReturn: returnDesktopPet,
+    };
+
+    if (desktopBridge()) {
+      onDesktopPet(focusedPet.id);
+      setPinnedDesktop(false);
+      setToast(swapping ? t("desktopSwapped", { name: petName(focusedPet) }) : t("desktopAssigned", { name: petName(focusedPet) }));
+      return;
+    }
+
+    try {
+      const opened = await openOrReuseDesktopPip(payload);
+      if (opened) {
+        onDesktopPet(focusedPet.id);
+        setPinnedDesktop(false);
+        setToast(swapping ? t("desktopSwapped", { name: petName(focusedPet) }) : t("desktopAssigned", { name: petName(focusedPet) }));
+        return;
+      }
+    } catch {
+      // Headless browsers and unsupported engines fall through to the in-page card.
+    }
+
     onDesktopPet(focusedPet.id);
-    setToast(t("desktopAssigned", { name: petName(focusedPet) }));
+    setPinnedDesktop(true);
+    setToast(t("desktopUnsupported"));
   }
 
   return (
@@ -323,6 +398,17 @@ export default function CourtyardHome({
         {!adoptedPets.length && <p className="yard-empty">{t("emptyYard")}</p>}
         {toast && <p className="yard-toast" data-testid="desktop-toast">{toast}</p>}
       </div>
+      {pinnedDesktop && desktopPet && desktopSession && !desktopSession.graduated && (
+        <div className="desktop-pin" data-testid="desktop-pin">
+          <DesktopPetCard
+            pet={desktopPet}
+            session={desktopSession}
+            compact
+            onPat={patDesktopPet}
+            onReturn={returnDesktopPet}
+          />
+        </div>
+      )}
 
       <footer className="yard-hud">
         {adoptedPets.length > 0 && (
@@ -379,7 +465,9 @@ export default function CourtyardHome({
                 data-testid="btn-desktop-pet"
                 onClick={sendFocusedToDesktop}
               >
-                {desktopPetId === focusedPet.id ? t("onDesktop") : t("sendToDesktop")}
+                {desktopPetId === focusedPet.id && (pinnedDesktop || pipIsOpen() || desktopBridge())
+                  ? t("onDesktop")
+                  : t("sendToDesktop")}
               </button>
               <button className="ghost" data-testid="btn-album" onClick={() => setShowAlbum(true)}>{t("albumOpen")}</button>
             </div>

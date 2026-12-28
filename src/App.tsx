@@ -19,7 +19,9 @@ function CompanionApp() {
   const [customPets] = useState<ShelterPet[]>(initial.customPets);
   const [adoptedPets, setAdoptedPets] = useState<FosterSession[]>(initial.adoptedPets);
   const [focusedPetId, setFocusedPetId] = useState<string | null>(initial.focusedPetId);
-  const [desktopPetId, setDesktopPetId] = useState<string | null>(initial.desktopPetId);
+  const [desktopPetId, setDesktopPetId] = useState<string | null>(
+    window.fureverDesktop || window.desktopPet ? initial.desktopPetId : null,
+  );
   const [stamps, setStamps] = useState<string[]>(initial.album.stamps);
 
   const roster = useMemo(() => [...SEED_ROSTER, ...customPets], [customPets]);
@@ -56,9 +58,9 @@ function CompanionApp() {
     });
   }
 
-  function assignDesktopPet(petId: string) {
+  function assignDesktopPet(petId: string | null) {
     setDesktopPetId(petId);
-    window.fureverDesktop?.setDesktopPet(petId);
+    if (petId) (window.desktopPet ?? window.fureverDesktop)?.setDesktopPet(petId);
   }
 
   return (
@@ -73,6 +75,7 @@ function CompanionApp() {
       onFoster={startFoster}
       onFocusPet={setFocusedPetId}
       onDesktopPet={assignDesktopPet}
+      onClearDesktopPet={() => assignDesktopPet(null)}
       onSession={onSession}
       onGraduate={(breedId) => setStamps((s) => (s.includes(breedId) ? s : [...s, breedId]))}
       onReleasePet={releasePet}
