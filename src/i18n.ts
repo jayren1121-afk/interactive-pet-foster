@@ -58,6 +58,8 @@ const en = {
   play: "Play",
   throwBall: "Throw Ball",
   stopThrowing: "Stop Throwing",
+  stopPetting: "Petting (tap to stop)",
+  stopFeeding: "Feeding (tap to stop)",
   park: "Park in Corner",
   dragHint: "Drag the pet to move them. Click to pat.",
   fastForward: "Simulated fast-forward (testing)",
@@ -271,6 +273,12 @@ const en = {
   desktopInstallPreviewNote: "This is a private preview. The desktop installer will be a one-click download at official release (during testing, open the desktop helper from the computer desktop first).",
   desktopInstallRetry: "I already installed it, summon again",
   desktopInstallStay: "Stay and play on the web",
+  desktopPickTitle: "Choose a pet for the desktop",
+  desktopCooldownNote: "1 pet at a time · 1-day cooldown",
+  desktopCooldownWait: "Cooling down: {hours} h {minutes} min until you can switch",
+  desktopCurrentPet: "Currently summoned: {name}",
+  desktopWakeCurrent: "Wake this pet again",
+  desktopInstallHelper: "Install desktop helper",
   returnToYard: "Return to courtyard",
 } as const;
 
@@ -329,6 +337,8 @@ const zh: { [K in keyof typeof en]: string } = {
   play: "一起玩",
   throwBall: "丟球",
   stopThrowing: "丟球中（點此結束）",
+  stopPetting: "摸摸中（點此結束）",
+  stopFeeding: "餵食中（點此結束）",
   park: "停靠角落",
   dragHint: "拖曳可以移動毛孩，點一下就是摸摸。",
   fastForward: "模擬快轉（測試用）",
@@ -542,6 +552,12 @@ const zh: { [K in keyof typeof en]: string } = {
   desktopInstallPreviewNote: "目前為不公開預覽版，桌面安裝檔將於正式發布時提供一鍵下載（內測階段請先從電腦桌面開啟桌面小工具）。",
   desktopInstallRetry: "我已安裝，再召喚一次",
   desktopInstallStay: "先留在網頁玩",
+  desktopPickTitle: "選擇要移至桌面的毛孩",
+  desktopCooldownNote: "一次限叫出 1 隻・冷卻時間 1 天",
+  desktopCooldownWait: "冷卻中：距離下次可更換還剩 {hours} 小時 {minutes} 分",
+  desktopCurrentPet: "目前叫出：{name}",
+  desktopWakeCurrent: "重新喚醒目前這隻",
+  desktopInstallHelper: "安裝桌面小工具",
   returnToYard: "收回庭院",
 };
 

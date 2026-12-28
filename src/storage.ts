@@ -118,3 +118,34 @@ export function sessionForPet(adoptedPets: FosterSession[], petId: string | null
   if (!petId) return null;
   return adoptedPets.find((session) => session.petId === petId) ?? null;
 }
+
+export const DESKTOP_COOLDOWN_MS = 24 * 60 * 60 * 1000;
+const DESKTOP_COOLDOWN_KEY = "furever-desktop-cooldown";
+
+export interface DesktopCooldown {
+  petId: string;
+  at: number;
+}
+
+export function loadDesktopCooldown(): DesktopCooldown | null {
+  try {
+    const raw = localStorage.getItem(DESKTOP_COOLDOWN_KEY);
+    if (!raw) return null;
+    const parsed = JSON.parse(raw) as DesktopCooldown;
+    if (!parsed?.petId || !parsed.at) return null;
+    return parsed;
+  } catch {
+    return null;
+  }
+}
+
+export function saveDesktopCooldown(petId: string, at = Date.now()): DesktopCooldown {
+  const next = { petId, at };
+  localStorage.setItem(DESKTOP_COOLDOWN_KEY, JSON.stringify(next));
+  return next;
+}
+
+export function desktopCooldownRemaining(cooldown: DesktopCooldown | null, now = Date.now()): number {
+  if (!cooldown) return 0;
+  return Math.max(0, cooldown.at + DESKTOP_COOLDOWN_MS - now);
+}

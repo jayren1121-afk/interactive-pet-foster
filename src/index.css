@@ -499,10 +499,68 @@ table.weights td, table.weights th { border-bottom: 1px solid var(--line); paddi
   overflow: hidden;
   background: #cbb892;
 }
-.yard.throwing { cursor: none; }
-.yard.throwing .pixel-pet { pointer-events: none; }
+.yard.acting { cursor: none; }
+.yard.acting .pixel-pet,
+.yard.acting .yard-critter-wrap { pointer-events: none; }
 .throw-active {
   box-shadow: 0 0 0 3px rgba(226, 177, 90, 0.85);
+}
+.pet-hand,
+.food-can {
+  position: absolute;
+  pointer-events: none;
+  z-index: 12;
+}
+.pet-hand.held,
+.food-can.held {
+  position: fixed;
+  z-index: 80;
+}
+.pet-hand {
+  width: 46px;
+  height: 46px;
+  margin-left: -10px;
+  margin-top: -6px;
+}
+.pet-hand-art {
+  width: 46px;
+  height: 46px;
+  filter: drop-shadow(0 2px 1px rgba(48, 30, 16, 0.28));
+  transform-origin: 70% 80%;
+}
+.pet-hand.stroking .pet-hand-art {
+  animation: petstroke 0.38s ease-in-out infinite;
+}
+.food-can {
+  width: 36px;
+  height: 36px;
+  margin-left: -18px;
+}
+.food-can.held { margin-top: -18px; }
+.food-can.ground { margin-bottom: -4px; }
+.food-can-art {
+  position: relative;
+  z-index: 1;
+  width: 36px;
+  height: 36px;
+  filter: drop-shadow(0 2px 1px rgba(48, 30, 16, 0.28));
+}
+.food-can-shadow {
+  position: absolute;
+  left: 6px;
+  right: 6px;
+  bottom: -3px;
+  height: 8px;
+  border-radius: 50%;
+  background: radial-gradient(ellipse at center, rgba(48, 30, 16, 0.34) 0%, transparent 74%);
+}
+.food-can.bounce .food-can-art {
+  animation: ballbounce 0.42s ease;
+}
+@keyframes petstroke {
+  0% { transform: rotate(-16deg) translateY(0); }
+  50% { transform: rotate(14deg) translateY(3px); }
+  100% { transform: rotate(-16deg) translateY(0); }
 }
 .throw-ball {
   position: absolute;
@@ -814,9 +872,55 @@ table.weights td, table.weights th { border-bottom: 1px solid var(--line); paddi
 }
 .album-card { width: min(520px, calc(100vw - 32px)); }
 .desktop-install-back { z-index: 40; }
-.desktop-install-card {
+.desktop-install-card,
+.desktop-summon-card {
   width: min(420px, calc(100vw - 32px));
   max-height: none;
+}
+.desktop-cooldown-badge,
+.desktop-cooldown-wait {
+  margin: 0 0 10px;
+  padding: 8px 10px;
+  border-radius: 12px;
+  background: #fff6ea;
+  border: 1px solid #ead9c4;
+  color: #6d5646;
+  font-size: 13px;
+  font-weight: 800;
+}
+.desktop-pet-list {
+  display: grid;
+  gap: 8px;
+  margin-bottom: 12px;
+}
+.desktop-pet-choice {
+  display: grid;
+  grid-template-columns: 52px 1fr;
+  gap: 10px;
+  align-items: center;
+  text-align: left;
+  padding: 8px;
+  border: 2px solid var(--line);
+  border-radius: 14px;
+  background: #fff;
+  cursor: pointer;
+}
+.desktop-pet-choice img {
+  width: 52px;
+  height: 52px;
+}
+.desktop-pet-choice small {
+  display: block;
+  color: var(--muted);
+  font-weight: 700;
+}
+.desktop-pet-choice.picked {
+  border-color: var(--terra);
+  background: #fff6ea;
+}
+.desktop-pet-choice:disabled {
+  opacity: 0.55;
+  cursor: default;
 }
 .desktop-install-card h2 {
   margin: 0 0 8px;

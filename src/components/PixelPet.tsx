@@ -16,6 +16,7 @@ interface Props {
   ambient?: boolean;
   selected?: boolean;
   testId?: string;
+  dragEnabled?: boolean;
   onPat: () => void;
   onDrag: (x: number, y?: number) => void;
   onDragStart?: () => void;
@@ -23,7 +24,7 @@ interface Props {
 }
 
 export default function PixelPet({
-  breedId, state, facing, x, y, size = 128, bubble = null, widget, ambient, selected, testId, onPat, onDrag, onDragStart, onDragEnd,
+  breedId, state, facing, x, y, size = 128, bubble = null, widget, ambient, selected, testId, dragEnabled = true, onPat, onDrag, onDragStart, onDragEnd,
 }: Props) {
   const pose = poseFor(state);
   const [hearts, setHearts] = useState<number[]>([]);
@@ -77,14 +78,14 @@ export default function PixelPet({
           height: size,
         }}
         onPointerDown={(e) => {
-          if (ambient || widget) return;
+          if (ambient || widget || !dragEnabled) return;
           (e.target as HTMLElement).setPointerCapture?.(e.pointerId);
           drag.current = { startX: e.clientX, startY: e.clientY, originX: x, originY: y ?? 8 };
           moved.current = false;
           onDragStart?.();
         }}
         onPointerMove={(e) => {
-          if (!drag.current || ambient || widget) return;
+          if (!drag.current || ambient || widget || !dragEnabled) return;
           const stage = (e.currentTarget.parentElement as HTMLElement).getBoundingClientRect();
           const dx = e.clientX - drag.current.startX;
           const dy = e.clientY - drag.current.startY;
@@ -98,6 +99,7 @@ export default function PixelPet({
         }}
         onPointerUp={() => {
           if (widget) return;
+          if (!dragEnabled) return;
           if (!moved.current) onPat();
           if (drag.current) onDragEnd?.(latest.current.x, latest.current.y);
           drag.current = null;

@@ -39,18 +39,21 @@ interface Props {
   style: CourtyardStyle;
   ball?: { x: number; y: number } | null;
   chaserId?: string | null;
+  happyId?: string | null;
   onCatch?: () => void;
 }
 
-export default function CourtyardScene({ pets, style, ball = null, chaserId = null, onCatch }: Props) {
+export default function CourtyardScene({ pets, style, ball = null, chaserId = null, happyId = null, onCatch }: Props) {
   const [critters, setCritters] = useState<Critter[]>(() => makeCritters(pets));
   const ballRef = useRef(ball);
   const chaserRef = useRef(chaserId);
   const caughtRef = useRef(false);
   const onCatchRef = useRef(onCatch);
+  const happyRef = useRef(happyId);
   ballRef.current = ball;
   chaserRef.current = chaserId;
   onCatchRef.current = onCatch;
+  happyRef.current = happyId;
 
   useEffect(() => {
     setCritters(makeCritters(pets));
@@ -80,6 +83,9 @@ export default function CourtyardScene({ pets, style, ball = null, chaserId = nu
               return { ...critter, ...moved, state: "happy", nextAt: stamp + 1200 };
             }
             return { ...critter, ...moved };
+          }
+          if (happyRef.current === critter.pet.id) {
+            return { ...critter, state: "happy", nextAt: stamp + 900 };
           }
           if (critter.state === "happy" && stamp < critter.nextAt) return critter;
           const pose = !Number.isFinite(critter.nextAt)
@@ -130,6 +136,9 @@ export default function CourtyardScene({ pets, style, ball = null, chaserId = nu
               alt=""
               style={{ width: size, height: size, transform: `scaleX(${c.facing})` }}
             />
+            {c.state === "happy" && (
+              <span className="heart" style={{ left: size * 0.55, top: 8 }}>♥</span>
+            )}
           </span>
         );
       })}
