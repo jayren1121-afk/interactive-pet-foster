@@ -9,6 +9,7 @@ import { breedSpriteSize } from "../data/breedScale";
 import { petName } from "../data/display";
 import { desktopBridge, summonAndWatchFocus } from "../desktopLaunch";
 import { t } from "../i18n";
+import { shelterOfficeHref } from "../shelter/route";
 import {
   applyInteraction,
   dayCaption,
@@ -130,10 +131,13 @@ export default function CourtyardHome({
   groundItemRef.current = groundItem;
 
   const adoptedIds = useMemo(() => adoptedPets.map((session) => session.petId), [adoptedPets]);
-  const previewPets = useMemo(
-    () => (adoptedPets.length ? [] : roster.slice(0, 3)),
-    [adoptedPets.length, roster],
-  );
+  const previewPets = useMemo(() => {
+    if (adoptedPets.length) return [];
+    const extras = roster.filter((pet) => pet.custom);
+    if (!extras.length) return roster.slice(0, 3);
+    const defaults = roster.filter((pet) => !pet.custom).slice(0, 3);
+    return [...extras, ...defaults].slice(0, 6);
+  }, [adoptedPets.length, roster]);
   const courtyardPets = useMemo(() => {
     const hideDesktop = Boolean(desktopBridge() && desktopPetId);
     return adoptedPets
@@ -699,6 +703,7 @@ export default function CourtyardHome({
             <PixelPet
               key={pet.id}
               breedId={pet.breedId}
+              coat={pet.custom ? pet.coat : null}
               state={entry.mind.state}
               facing={entry.mind.facing}
               x={entry.wander.x}
@@ -909,6 +914,9 @@ export default function CourtyardHome({
           onCloseGraduate={() => setGraduatePetId(null)}
         />
       )}
+      <a className="shelter-staff-link" href={shelterOfficeHref()} data-testid="shelter-staff-link">
+        {t("officeStaffLink")}
+      </a>
       {graduatePet && graduateSession?.graduated && (
         <FarewellModal
           pet={graduatePet}

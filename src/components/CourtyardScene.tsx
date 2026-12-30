@@ -1,9 +1,10 @@
 import { useEffect, useRef, useState } from "react";
 import { courtyardImageUrl, type CourtyardStyle } from "../courtyard";
 import { breedSpriteSize } from "../data/breedScale";
+import { petName } from "../data/display";
 import { poseFor } from "../pet/behavior";
-import { spriteUrl } from "../pet/sprites";
 import { personalityOf } from "../pet/personality";
+import PetSprite from "./PetSprite";
 import {
   decideWander,
   personalityChaseSpeed,
@@ -134,12 +135,16 @@ export default function CourtyardScene({ pets, style, ball = null, chaserId = nu
               height: size,
             }}
           >
-            <img
+            <PetSprite
+              breedId={c.pet.breedId}
+              pose={pose}
+              coat={c.pet.custom ? c.pet.coat : null}
               className={`pixel yard-critter ${c.state === "sleep" ? "sleeping" : ""}`}
-              src={spriteUrl(c.pet.breedId, pose)}
-              alt=""
               style={{ width: size, height: size, transform: `scaleX(${c.facing})` }}
             />
+            {c.pet.custom && (
+              <span className="yard-critter-name" data-testid={`preview-name-${c.pet.id}`}>{petName(c.pet)}</span>
+            )}
             {c.state === "happy" && (
               <span className="heart" style={{ left: size * 0.55, top: 8 }}>♥</span>
             )}

@@ -4,8 +4,8 @@ import { t } from "../i18n";
 import { matchPetsFromPrefs } from "../ml/matchmaker";
 import { traitLabels } from "../ml/nlp";
 import { urgencyBand } from "../ml/urgency";
-import { spriteUrl } from "../pet/sprites";
 import type { AdoptPrefs, PersonalityChip, RhythmPref, ShelterPet, SpeciesPref } from "../types";
+import PetSprite from "./PetSprite";
 
 const PERSONALITIES: { id: PersonalityChip; label: "chipPlayful" | "chipGentle" | "chipQuiet" | "chipShy" | "chipCuddly" | "chipSteady" }[] = [
   { id: "playful", label: "chipPlayful" },
@@ -138,7 +138,7 @@ export default function AdoptPopup({ roster, saved, adoptedIds = [], courtyardFu
                   const blocked = !already && courtyardFull;
                   return (
                     <article key={r.pet.id} className={`rank-card ${i === 0 ? "featured" : ""}`}>
-                      <img className="pixel" src={spriteUrl(r.pet.breedId, "sit")} alt="" />
+                      <PetSprite breedId={r.pet.breedId} pose="sit" coat={r.pet.custom ? r.pet.coat : null} />
                       <div>
                         <strong>{petName(r.pet)}</strong>
                         <div className="rank-identity">

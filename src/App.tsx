@@ -1,9 +1,11 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
 import CourtyardHome from "./components/CourtyardHome";
+import ShelterBackOffice from "./components/ShelterBackOffice";
 import WidgetApp from "./components/WidgetApp";
 import { petName } from "./data/display";
 import { SEED_ROSTER } from "./data/roster";
 import { htmlLang, t } from "./i18n";
+import { isShelterRoute } from "./shelter/route";
 import { loadState, newSession, saveState } from "./storage";
 import type { AdoptPrefs, FosterSession, ShelterPet } from "./types";
 
@@ -17,7 +19,8 @@ export default function App() {
 function CompanionApp() {
   const initial = loadState();
   const [prefs, setPrefs] = useState<AdoptPrefs | null>(initial.adoptPrefs);
-  const [customPets] = useState<ShelterPet[]>(initial.customPets);
+  const [customPets, setCustomPets] = useState<ShelterPet[]>(initial.customPets);
+  const [shelterOpen, setShelterOpen] = useState(isShelterRoute);
   const [adoptedPets, setAdoptedPets] = useState<FosterSession[]>(initial.adoptedPets);
   const [focusedPetId, setFocusedPetId] = useState<string | null>(initial.focusedPetId);
   const [desktopPetId, setDesktopPetId] = useState<string | null>(
@@ -38,8 +41,18 @@ function CompanionApp() {
       album: { stamps },
     });
     document.documentElement.lang = htmlLang();
-    document.title = t("brandSub");
-  }, [prefs, customPets, adoptedPets, focusedPetId, desktopPetId, stamps, initial.quiz]);
+    document.title = shelterOpen ? t("officeTitle") : t("brandSub");
+  }, [prefs, customPets, adoptedPets, focusedPetId, desktopPetId, stamps, initial.quiz, shelterOpen]);
+
+  useEffect(() => {
+    const sync = () => setShelterOpen(isShelterRoute());
+    window.addEventListener("popstate", sync);
+    window.addEventListener("hashchange", sync);
+    return () => {
+      window.removeEventListener("popstate", sync);
+      window.removeEventListener("hashchange", sync);
+    };
+  }, []);
 
   useEffect(() => {
     const api = window.desktopPet ?? window.fureverDesktop;
@@ -84,6 +97,10 @@ function CompanionApp() {
     }
     const pet = roster.find((item) => item.id === petId);
     api?.setDesktopPet(petId, pet ? { name: petName(pet), breedId: pet.breedId } : undefined);
+  }
+
+  if (shelterOpen) {
+    return <ShelterBackOffice pets={customPets} onChange={setCustomPets} />;
   }
 
   return (

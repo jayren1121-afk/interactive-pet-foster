@@ -1,8 +1,10 @@
 import { useMemo } from "react";
 import { petName, petShelter, petStory } from "../data/display";
 import { t } from "../i18n";
+import { recolorSprite } from "../pet/recolor";
 import { spriteUrl } from "../pet/sprites";
 import type { FosterSession, ShelterPet } from "../types";
+import PetSprite from "./PetSprite";
 
 interface Props {
   pet: ShelterPet;
@@ -32,7 +34,12 @@ export default function FarewellModal({ pet, session, mode, onExtend, onGraduate
     ctx.fillStyle = "#1b2433";
     ctx.fillRect(24, 24, 180, 180);
     const img = new Image();
-    img.src = spriteUrl(pet.breedId, "happy");
+    const ready = pet.custom && pet.coat
+      ? recolorSprite(pet.breedId, "happy", pet.coat)
+      : Promise.resolve(spriteUrl(pet.breedId, "happy"));
+    void ready.then((src) => {
+      img.src = src;
+    });
     img.onload = () => {
       ctx.imageSmoothingEnabled = false;
       ctx.drawImage(img, 40, 40, 148, 148);
@@ -89,7 +96,7 @@ export default function FarewellModal({ pet, session, mode, onExtend, onGraduate
         </div>
         <p>{t("graduateBody", { name })}</p>
         <div className="diary">
-          <img className="pixel" src={spriteUrl(pet.breedId, "happy")} alt="" width={96} height={96} />
+          <PetSprite breedId={pet.breedId} pose="happy" coat={pet.custom ? pet.coat : null} width={96} height={96} />
           <h3>{t("diaryTitle")}</h3>
           <p className="meta">{t("shareHint")}</p>
           <p>

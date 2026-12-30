@@ -5,6 +5,19 @@ export type PetState = "sit" | "walk" | "happy" | "sleep" | "hide" | "chase";
 export type SpeciesPref = "dog" | "cat" | "either";
 export type PersonalityChip = "playful" | "gentle" | "quiet" | "shy" | "cuddly" | "steady";
 export type RhythmPref = "early" | "night" | "flex";
+export type CoatSize = "small" | "medium" | "large";
+export type FurLength = "short" | "medium" | "long";
+export type CoatPattern = "solid" | "bicolor";
+export type CoatColorId =
+  | "black"
+  | "white"
+  | "brown"
+  | "chocolate"
+  | "cream"
+  | "golden"
+  | "orange"
+  | "gray"
+  | "tan";
 
 export interface AdoptPrefs {
   species: SpeciesPref;
@@ -43,6 +56,16 @@ export interface ShelterPet {
   storyEn: string;
   traits: TraitVector;
   custom?: boolean;
+  coat?: CoatLook;
+}
+
+export interface CoatLook {
+  primary: string;
+  secondary: string;
+  pattern: CoatPattern;
+  size: CoatSize;
+  furLength: FurLength;
+  colors: CoatColorId[];
 }
 
 export interface QuizAnswers {

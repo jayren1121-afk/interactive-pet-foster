@@ -24,6 +24,14 @@ npm run dist:win     # Windows x64 one-click installer
 
 `npm run dist:win` builds the web app and then packages `InteractivePet-Setup.exe` with electron-builder.
 
+## Shelter Back Office
+
+The built-in courtyard roster and the 18 breed pixel-art sprites are the default content. They stay unchanged.
+
+Shelter staff can open the [Shelter Back Office](/shelter) (`/shelter`, or `?shelter=1`) to add animals on top of that default roster. Staff choose each animal’s name. An on-device model then assigns the closest existing breed look and a coat palette from size, fur length, colors, and an optional photo read only in the browser. Staff can re-roll or override the look before saving.
+
+Saved animals join the adoption matcher and courtyard with the shelter-given name and assigned look. The roster is stored locally and can be exported or imported as JSON. With an empty shelter roster, the app behaves exactly as the default courtyard. Everything stays client-side at $0 operating cost. There is no live PetFinder.my lookup.
+
 ## License
 
 MIT. See [LICENSE](LICENSE). Pixel sprites in `public/sprites/` are original to this project.

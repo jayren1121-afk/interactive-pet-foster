@@ -1,10 +1,11 @@
 import { useEffect, useRef, useState } from "react";
 import { poseFor } from "../pet/behavior";
-import { spriteUrl } from "../pet/sprites";
-import type { PetState } from "../types";
+import type { CoatLook, PetState } from "../types";
+import PetSprite from "./PetSprite";
 
 interface Props {
   breedId: string;
+  coat?: CoatLook | null;
   state: PetState;
   facing: 1 | -1;
   x: number;
@@ -24,7 +25,7 @@ interface Props {
 }
 
 export default function PixelPet({
-  breedId, state, facing, x, y, size = 128, bubble = null, widget, ambient, selected, testId, dragEnabled = true, personality, onPat, onDrag, onDragStart, onDragEnd,
+  breedId, coat = null, state, facing, x, y, size = 128, bubble = null, widget, ambient, selected, testId, dragEnabled = true, personality, onPat, onDrag, onDragStart, onDragEnd,
 }: Props) {
   const pose = poseFor(state);
   const [hearts, setHearts] = useState<number[]>([]);
@@ -108,11 +109,11 @@ export default function PixelPet({
           drag.current = null;
         }}
       >
-        <img
+        <PetSprite
+          breedId={breedId}
+          pose={pose}
+          coat={coat}
           className="pixel"
-          src={spriteUrl(breedId, pose)}
-          alt=""
-          draggable={false}
           style={{ width: size, height: size, transform: `scaleX(${facing})` }}
         />
         {hearts.map((id, i) => (

@@ -26,8 +26,12 @@ function featureMap(pet: ShelterPet): Record<string, number> {
     senior: pet.ageMonths >= 84 ? 1 : 0,
     young: pet.ageMonths <= 4 ? 1 : 0,
     desc_len: desc.length,
-    maturity_large: pet.species === "dog" && ["dog_04_labrador", "dog_05_golden_retriever", "dog_09_german_shepherd", "dog_10_husky"].includes(pet.breedId) ? 1 : 0,
-    fur_long: ["dog_02_poodle", "dog_03_shih_tzu", "dog_08_pomeranian", "cat_02_domestic_long_hair", "cat_04_persian", "cat_07_ragdoll"].includes(pet.breedId) ? 1 : 0,
+    maturity_large: pet.coat
+      ? (pet.coat.size === "large" ? 1 : 0)
+      : pet.species === "dog" && ["dog_04_labrador", "dog_05_golden_retriever", "dog_09_german_shepherd", "dog_10_husky"].includes(pet.breedId) ? 1 : 0,
+    fur_long: pet.coat
+      ? (pet.coat.furLength === "long" || pet.coat.furLength === "medium" ? 1 : 0)
+      : ["dog_02_poodle", "dog_03_shih_tzu", "dog_08_pomeranian", "cat_02_domestic_long_hair", "cat_04_persian", "cat_07_ragdoll"].includes(pet.breedId) ? 1 : 0,
   };
 }
 

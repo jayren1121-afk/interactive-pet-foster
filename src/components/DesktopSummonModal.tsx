@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useState } from "react";
 import { petBreed, petName } from "../data/display";
 import { t } from "../i18n";
-import { spriteUrl } from "../pet/sprites";
+import PetSprite from "./PetSprite";
 import {
   desktopCooldownRemaining,
   loadDesktopCooldown,
@@ -117,7 +117,7 @@ export default function DesktopSummonModal({
                 disabled={locked}
                 onClick={() => setSelectedId(pet.id)}
               >
-                <img className="pixel" src={spriteUrl(pet.breedId, "sit")} alt="" />
+                <PetSprite breedId={pet.breedId} pose="sit" coat={pet.custom ? pet.coat : null} />
                 <span>
                   <strong>{petName(pet)}</strong>
                   <small>{petBreed(pet)}</small>

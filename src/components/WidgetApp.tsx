@@ -569,6 +569,7 @@ export default function WidgetApp() {
         {prop === "can" && <GroundCan x={62} y={18} bouncing />}
         <PixelPet
           breedId={pet.breedId}
+          coat={pet.custom ? pet.coat : null}
           state={mind.state}
           facing={mind.facing}
           x={50}
