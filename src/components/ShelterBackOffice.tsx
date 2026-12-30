@@ -31,6 +31,9 @@ const PERSONALITIES: { id: PersonalityChip; label: "chipPlayful" | "chipGentle" 
   { id: "steady", label: "chipSteady" },
 ];
 
+const NEUTRAL_AGE_MONTHS = 24;
+const NEUTRAL_GENDER: ShelterPet["gender"] = "female";
+
 const CHIP_TRAITS: Record<PersonalityChip, Partial<TraitVector>> = {
   playful: { energy: 0.82, play: 0.86, calm: 0.28 },
   gentle: { affection: 0.84, calm: 0.7, shyness: 0.22 },
@@ -48,8 +51,6 @@ interface Props {
 export default function ShelterBackOffice({ pets, onChange }: Props) {
   const [name, setName] = useState("");
   const [species, setSpecies] = useState<Species>("dog");
-  const [ageMonths, setAgeMonths] = useState(24);
-  const [gender, setGender] = useState<"male" | "female">("female");
   const [size, setSize] = useState<CoatSize>("medium");
   const [furLength, setFurLength] = useState<FurLength>("short");
   const [colors, setColors] = useState<CoatColorId[]>(["brown"]);
@@ -69,7 +70,7 @@ export default function ShelterBackOffice({ pets, onChange }: Props) {
     [species, size, furLength, lookColors.join(","), reroll, overrideBreedId],
   );
   const breeds = BREEDS.filter((breed) => breed.species === species);
-  const traits = useMemo(() => blendTraits(story, ageMonths, traitsPicked), [story, ageMonths, traitsPicked]);
+  const traits = useMemo(() => blendTraits(story, traitsPicked), [story, traitsPicked]);
   const labels = traitLabels(traits);
 
   useEffect(() => {
@@ -110,8 +111,8 @@ export default function ShelterBackOffice({ pets, onChange }: Props) {
       species,
       breedId: assigned.breedId,
       breedEn: breed.nameEn,
-      ageMonths,
-      gender,
+      ageMonths: NEUTRAL_AGE_MONTHS,
+      gender: NEUTRAL_GENDER,
       city: "",
       shelter: t("officeShelterName"),
       vaccinated: true,
@@ -181,22 +182,6 @@ export default function ShelterBackOffice({ pets, onChange }: Props) {
               >
                 <option value="dog">{t("dog")}</option>
                 <option value="cat">{t("cat")}</option>
-              </select>
-            </label>
-            <label className="field">{t("fieldAge")}
-              <input
-                data-testid="field-age"
-                type="number"
-                min={1}
-                max={240}
-                value={ageMonths}
-                onChange={(event) => setAgeMonths(Number(event.target.value))}
-              />
-            </label>
-            <label className="field">{t("fieldGender")}
-              <select data-testid="field-gender" value={gender} onChange={(event) => setGender(event.target.value as "male" | "female")}>
-                <option value="female">{t("genderFemale")}</option>
-                <option value="male">{t("genderMale")}</option>
               </select>
             </label>
             <label className="field">{t("fieldSize")}
@@ -379,8 +364,8 @@ export default function ShelterBackOffice({ pets, onChange }: Props) {
   );
 }
 
-function blendTraits(story: string, ageMonths: number, chips: PersonalityChip[]): TraitVector {
-  const base = extractTraits(story, ageMonths);
+function blendTraits(story: string, chips: PersonalityChip[]): TraitVector {
+  const base = extractTraits(story, NEUTRAL_AGE_MONTHS);
   if (!chips.length) return base;
   const next = { ...base };
   for (const chip of chips) {
