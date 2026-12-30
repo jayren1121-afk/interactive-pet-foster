@@ -120,35 +120,87 @@ export function sessionForPet(adoptedPets: FosterSession[], petId: string | null
   return adoptedPets.find((session) => session.petId === petId) ?? null;
 }
 
-export const DESKTOP_COOLDOWN_MS = 24 * 60 * 60 * 1000;
-const DESKTOP_COOLDOWN_KEY = "furever-desktop-cooldown";
+export const DESKTOP_LEAVE_COOLDOWN_MS = 72 * 60 * 60 * 1000;
+const DESKTOP_LEAVE_COOLDOWN_KEY = "furever-desktop-leave-cooldown";
+const LEGACY_DESKTOP_COOLDOWN_KEY = "furever-desktop-cooldown";
+const SIMULATE_DAY5_KEY = "furever-simulate-day5";
 
-export interface DesktopCooldown {
-  petId: string;
-  at: number;
+export interface DesktopLeaveCooldown {
+  until: number;
+  petId?: string;
 }
 
-export function loadDesktopCooldown(): DesktopCooldown | null {
+export function clearLegacyDesktopSwitchCooldown(): void {
   try {
-    const raw = localStorage.getItem(DESKTOP_COOLDOWN_KEY);
+    localStorage.removeItem(LEGACY_DESKTOP_COOLDOWN_KEY);
+  } catch {
+    // Ignore storage access errors in restricted contexts.
+  }
+}
+
+export function loadDesktopLeaveCooldown(): DesktopLeaveCooldown | null {
+  clearLegacyDesktopSwitchCooldown();
+  try {
+    const raw = localStorage.getItem(DESKTOP_LEAVE_COOLDOWN_KEY);
     if (!raw) return null;
-    const parsed = JSON.parse(raw) as DesktopCooldown;
-    if (!parsed?.petId || !parsed.at) return null;
-    return parsed;
+    const parsed = JSON.parse(raw) as DesktopLeaveCooldown;
+    const until = Number(parsed?.until);
+    if (!Number.isFinite(until) || until <= Date.now()) {
+      localStorage.removeItem(DESKTOP_LEAVE_COOLDOWN_KEY);
+      return null;
+    }
+    return { until, petId: parsed.petId };
   } catch {
     return null;
   }
 }
 
-export function saveDesktopCooldown(petId: string, at = Date.now()): DesktopCooldown {
-  const next = { petId, at };
-  localStorage.setItem(DESKTOP_COOLDOWN_KEY, JSON.stringify(next));
+export function saveDesktopLeaveCooldown(until: number, petId?: string): DesktopLeaveCooldown {
+  const next = { until, petId };
+  localStorage.setItem(DESKTOP_LEAVE_COOLDOWN_KEY, JSON.stringify(next));
   return next;
 }
 
-export function desktopCooldownRemaining(cooldown: DesktopCooldown | null, now = Date.now()): number {
+export function startDesktopLeaveCooldown(petId?: string, now = Date.now()): DesktopLeaveCooldown {
+  const current = loadDesktopLeaveCooldown();
+  const until = now + DESKTOP_LEAVE_COOLDOWN_MS;
+  if (current && current.until >= until) return current;
+  return saveDesktopLeaveCooldown(until, petId);
+}
+
+export function clearDesktopLeaveCooldown(): void {
+  localStorage.removeItem(DESKTOP_LEAVE_COOLDOWN_KEY);
+}
+
+export function desktopLeaveRemaining(cooldown: DesktopLeaveCooldown | null = loadDesktopLeaveCooldown(), now = Date.now()): number {
   if (!cooldown) return 0;
-  return Math.max(0, cooldown.at + DESKTOP_COOLDOWN_MS - now);
+  return Math.max(0, cooldown.until - now);
+}
+
+export function formatDesktopLeaveRemain(ms: number): { days: number; hours: number } {
+  const totalHours = Math.max(0, Math.ceil(ms / (60 * 60 * 1000)));
+  return { days: Math.floor(totalHours / 24), hours: totalHours % 24 };
+}
+
+export function wantsSimulateDay5(search = typeof window === "undefined" ? "" : window.location.search): boolean {
+  try {
+    const params = new URLSearchParams(search);
+    if (params.get("simulateDay5") === "1") return true;
+    return localStorage.getItem(SIMULATE_DAY5_KEY) === "1";
+  } catch {
+    return false;
+  }
+}
+
+export function applySimulateDay5(session: FosterSession): FosterSession {
+  if (!wantsSimulateDay5()) return session;
+  if (!session.graduated && session.day >= session.maxDays) return session;
+  return {
+    ...session,
+    day: Math.max(session.day, session.maxDays),
+    graduated: false,
+    milestoneSeen: true,
+  };
 }
 
 const PREF_LEARN_KEY = "furever-pref-learn";

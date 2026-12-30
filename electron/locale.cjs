@@ -16,6 +16,14 @@ const STRINGS = {
     renamePet: "Rename",
     openYard: "Open courtyard",
     hidePet: "Return to courtyard (hide desktop pet)",
+    roamingArea: "Roaming Area",
+    roamFull: "Full Screen",
+    roamBottom: "Bottom Strip",
+    roamLeft: "Left Half",
+    roamRight: "Right Half",
+    roamDraw: "Draw Custom Area...",
+    roamAreaSmall: "That area is too small. Draw a larger rectangle.",
+    cooldownTitle: "Desktop is resting",
   },
 };
 

@@ -6,7 +6,7 @@ import { petName } from "./data/display";
 import { SEED_ROSTER } from "./data/roster";
 import { htmlLang, t } from "./i18n";
 import { isShelterRoute } from "./shelter/route";
-import { loadState, newSession, saveState } from "./storage";
+import { loadDesktopLeaveCooldown, loadState, newSession, saveDesktopLeaveCooldown, saveState } from "./storage";
 import type { AdoptPrefs, FosterSession, ShelterPet } from "./types";
 
 const isWidget = new URLSearchParams(window.location.search).get("widget") === "1";
@@ -61,9 +61,17 @@ function CompanionApp() {
       if (payload?.petId) setDesktopPetId(payload.petId);
     });
     const stopHidden = api.onDesktopHidden(() => setDesktopPetId(null));
+    const stopCooldown = api.onLeaveCooldown?.((payload) => {
+      if (payload?.until) saveDesktopLeaveCooldown(payload.until, payload.petId);
+      setDesktopPetId(null);
+    });
+    void api.getLeaveCooldown?.().then((record) => {
+      if (record?.until && record.until > Date.now()) saveDesktopLeaveCooldown(record.until, record.petId);
+    });
     return () => {
       stopSummon();
       stopHidden();
+      stopCooldown?.();
     };
   }, []);
 
@@ -96,7 +104,25 @@ function CompanionApp() {
       return;
     }
     const pet = roster.find((item) => item.id === petId);
-    api?.setDesktopPet(petId, pet ? { name: petName(pet), breedId: pet.breedId } : undefined);
+    const local = loadDesktopLeaveCooldown();
+    if (local && local.until > Date.now()) {
+      setDesktopPetId(null);
+      return;
+    }
+    if (!api?.getLeaveCooldown) {
+      api?.setDesktopPet(petId, pet ? { name: petName(pet), breedId: pet.breedId } : undefined);
+      return;
+    }
+    void api.getLeaveCooldown().then((record) => {
+      if (record?.until && record.until > Date.now()) {
+        saveDesktopLeaveCooldown(record.until, record.petId);
+        setDesktopPetId(null);
+        return;
+      }
+      api.setDesktopPet(petId, pet ? { name: petName(pet), breedId: pet.breedId } : undefined);
+    }).catch(() => {
+      api.setDesktopPet(petId, pet ? { name: petName(pet), breedId: pet.breedId } : undefined);
+    });
   }
 
   if (shelterOpen) {

@@ -6,6 +6,10 @@ const desktopApi = {
   clampPetWindow: () => ipcRenderer.invoke("pet-clamp"),
   getPetWindowBounds: () => ipcRenderer.invoke("pet-bounds"),
   getScreenWorkArea: () => ipcRenderer.invoke("screen-work-area"),
+  getRoamLimits: () => ipcRenderer.invoke("roam-limits"),
+  getDesktopSettings: () => ipcRenderer.invoke("desktop-settings"),
+  setRoamPreset: (preset) => ipcRenderer.invoke("set-roam-preset", preset),
+  startRoamDraw: () => ipcRenderer.send("start-roam-draw"),
   openCompanion: () => ipcRenderer.send("open-companion"),
   parkPet: () => ipcRenderer.send("park-pet"),
   setIgnoreMouse: (ignore) => ipcRenderer.send("ignore-mouse", ignore),
@@ -13,6 +17,10 @@ const desktopApi = {
   hidePet: () => ipcRenderer.send("hide-pet"),
   quitApp: () => ipcRenderer.send("quit-app"),
   showPetMenu: () => ipcRenderer.send("pet-menu"),
+  getLeaveCooldown: () => ipcRenderer.invoke("leave-cooldown"),
+  startLeaveCooldown: (petId) => ipcRenderer.invoke("start-leave-cooldown", petId),
+  setPetBusy: (busy) => ipcRenderer.send("pet-busy", Boolean(busy)),
+  setPetPersonality: (payload) => ipcRenderer.send("pet-personality", payload || {}),
   onDesktopPet: (callback) => {
     const listener = (_event, payload) => callback(payload);
     ipcRenderer.on("desktop-pet-changed", listener);
@@ -22,6 +30,21 @@ const desktopApi = {
     const listener = () => callback();
     ipcRenderer.on("desktop-pet-hidden", listener);
     return () => ipcRenderer.removeListener("desktop-pet-hidden", listener);
+  },
+  onLeaveCooldown: (callback) => {
+    const listener = (_event, payload) => callback(payload);
+    ipcRenderer.on("desktop-leave-cooldown", listener);
+    return () => ipcRenderer.removeListener("desktop-leave-cooldown", listener);
+  },
+  onDesktopSettings: (callback) => {
+    const listener = (_event, payload) => callback(payload);
+    ipcRenderer.on("desktop-settings-changed", listener);
+    return () => ipcRenderer.removeListener("desktop-settings-changed", listener);
+  },
+  onDesktopMotion: (callback) => {
+    const listener = (_event, payload) => callback(payload);
+    ipcRenderer.on("desktop-motion", listener);
+    return () => ipcRenderer.removeListener("desktop-motion", listener);
   },
   onPetCommand: (callback) => {
     const listener = (_event, command) => callback(command);

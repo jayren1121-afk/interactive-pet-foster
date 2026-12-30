@@ -1,11 +1,14 @@
 import { useEffect, useMemo, useState } from "react";
 import { petBreed, petName } from "../data/display";
+import { desktopBridge } from "../desktopLaunch";
 import { t } from "../i18n";
 import PetSprite from "./PetSprite";
 import {
-  desktopCooldownRemaining,
-  loadDesktopCooldown,
-  type DesktopCooldown,
+  desktopLeaveRemaining,
+  formatDesktopLeaveRemain,
+  loadDesktopLeaveCooldown,
+  saveDesktopLeaveCooldown,
+  type DesktopLeaveCooldown,
 } from "../storage";
 import type { ShelterPet } from "../types";
 
@@ -17,36 +20,57 @@ interface Props {
   focusedPetId: string | null;
   installPetName: string | null;
   onSummon: (pet: ShelterPet) => void;
-  onWake: (pet: ShelterPet) => void;
   onClose: () => void;
 }
 
-function formatRemain(ms: number): { hours: number; minutes: number } {
-  const totalMinutes = Math.max(0, Math.ceil(ms / 60000));
-  return { hours: Math.floor(totalMinutes / 60), minutes: totalMinutes % 60 };
+async function syncCooldownFromDesktop(): Promise<DesktopLeaveCooldown | null> {
+  const local = loadDesktopLeaveCooldown();
+  const bridge = desktopBridge();
+  if (!bridge?.getLeaveCooldown) return local;
+  try {
+    const remote = await bridge.getLeaveCooldown();
+    if (remote?.until && remote.until > Date.now()) {
+      return saveDesktopLeaveCooldown(remote.until, remote.petId);
+    }
+  } catch {
+    // Keep the local copy when the desktop helper cannot report cooldown.
+  }
+  return loadDesktopLeaveCooldown();
 }
 
 export default function DesktopSummonModal({
-  pets, focusedPetId, installPetName, onSummon, onWake, onClose,
+  pets, focusedPetId, installPetName, onSummon, onClose,
 }: Props) {
-  const [cooldown, setCooldown] = useState<DesktopCooldown | null>(loadDesktopCooldown);
+  const [cooldown, setCooldown] = useState<DesktopLeaveCooldown | null>(loadDesktopLeaveCooldown);
   const [now, setNow] = useState(Date.now());
   const [selectedId, setSelectedId] = useState<string | null>(focusedPetId ?? pets[0]?.id ?? null);
 
   useEffect(() => {
-    const id = window.setInterval(() => {
+    let cancelled = false;
+    const refresh = () => {
       setNow(Date.now());
-      setCooldown(loadDesktopCooldown());
-    }, 1000);
-    return () => window.clearInterval(id);
+      void syncCooldownFromDesktop().then((next) => {
+        if (!cancelled) setCooldown(next);
+      });
+    };
+    refresh();
+    const id = window.setInterval(refresh, 1000);
+    const stop = desktopBridge()?.onLeaveCooldown?.((payload) => {
+      if (payload?.until && payload.until > Date.now()) {
+        setCooldown(saveDesktopLeaveCooldown(payload.until, payload.petId));
+      }
+    });
+    return () => {
+      cancelled = true;
+      window.clearInterval(id);
+      stop?.();
+    };
   }, []);
 
-  const remaining = desktopCooldownRemaining(cooldown, now);
+  const remaining = desktopLeaveRemaining(cooldown, now);
   const cooling = remaining > 0;
-  const currentPet = pets.find((pet) => pet.id === cooldown?.petId) ?? null;
   const selectedPet = pets.find((pet) => pet.id === selectedId) ?? pets[0] ?? null;
-  const remain = formatRemain(remaining);
-
+  const remain = formatDesktopLeaveRemain(remaining);
   const rows = useMemo(() => pets, [pets]);
 
   if (installPetName) {
@@ -74,9 +98,10 @@ export default function DesktopSummonModal({
               className="ghost"
               type="button"
               data-testid="btn-desktop-retry"
+              disabled={cooling}
               onClick={() => {
-                const pet = currentPet ?? selectedPet;
-                if (pet) onWake(pet);
+                if (cooling) return;
+                if (selectedPet) onSummon(selectedPet);
               }}
             >
               {t("desktopInstallRetry")}
@@ -100,21 +125,19 @@ export default function DesktopSummonModal({
         <p className="desktop-cooldown-badge" data-testid="desktop-cooldown-note">{t("desktopCooldownNote")}</p>
         {cooling && (
           <p className="desktop-cooldown-wait" data-testid="desktop-cooldown-wait">
-            {t("desktopCooldownWait", { hours: remain.hours, minutes: remain.minutes })}
-            {currentPet ? ` · ${t("desktopCurrentPet", { name: petName(currentPet) })}` : ""}
+            {t("desktopCooldownWait", { days: remain.days, hours: remain.hours })}
           </p>
         )}
         <div className="desktop-pet-list">
           {rows.map((pet) => {
-            const locked = cooling && pet.id !== cooldown?.petId;
-            const picked = cooling ? pet.id === cooldown?.petId : pet.id === selectedPet?.id;
+            const picked = !cooling && pet.id === selectedPet?.id;
             return (
               <button
                 key={pet.id}
                 type="button"
                 className={`desktop-pet-choice ${picked ? "picked" : ""}`}
                 data-testid={`desktop-pick-${pet.id}`}
-                disabled={locked}
+                disabled={cooling}
                 onClick={() => setSelectedId(pet.id)}
               >
                 <PetSprite breedId={pet.breedId} pose="sit" coat={pet.custom ? pet.coat : null} />
@@ -127,39 +150,15 @@ export default function DesktopSummonModal({
           })}
         </div>
         <div className="desktop-install-actions">
-          {cooling ? (
-            <>
-              <button
-                className="primary"
-                type="button"
-                data-testid="btn-desktop-wake"
-                disabled={!currentPet}
-                onClick={() => currentPet && onWake(currentPet)}
-              >
-                {t("desktopWakeCurrent")}
-              </button>
-              <button
-                className="ghost"
-                type="button"
-                data-testid="btn-desktop-install"
-                onClick={() => {
-                  if (currentPet) onWake(currentPet);
-                }}
-              >
-                {t("desktopInstallHelper")}
-              </button>
-            </>
-          ) : (
-            <button
-              className="primary"
-              type="button"
-              data-testid="btn-desktop-confirm"
-              disabled={!selectedPet}
-              onClick={() => selectedPet && onSummon(selectedPet)}
-            >
-              {t("sendToDesktop")}
-            </button>
-          )}
+          <button
+            className="primary"
+            type="button"
+            data-testid="btn-desktop-confirm"
+            disabled={!selectedPet || cooling}
+            onClick={() => selectedPet && !cooling && onSummon(selectedPet)}
+          >
+            {t("sendToDesktop")}
+          </button>
         </div>
       </div>
     </div>

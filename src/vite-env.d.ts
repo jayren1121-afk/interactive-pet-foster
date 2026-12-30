@@ -6,6 +6,24 @@ interface DesktopSummon {
   breedId?: string;
 }
 
+interface DesktopLeaveCooldown {
+  until: number;
+  petId?: string;
+}
+
+interface DesktopRoamLimits {
+  minX: number;
+  maxX: number;
+  minY: number;
+  maxY: number;
+  preset?: string;
+}
+
+interface DesktopSettings {
+  roamPreset: string;
+  customArea: { x: number; y: number; width: number; height: number } | null;
+}
+
 interface FureverDesktop {
   isDesktop: boolean;
   movePetWindow: (x: number, y: number, facing?: 1 | -1) => Promise<{
@@ -20,6 +38,10 @@ interface FureverDesktop {
   clampPetWindow: () => Promise<{ x: number; y: number; width: number; height: number } | null>;
   getPetWindowBounds: () => Promise<{ x: number; y: number; width: number; height: number }>;
   getScreenWorkArea: () => Promise<{ x: number; y: number; width: number; height: number }>;
+  getRoamLimits: () => Promise<DesktopRoamLimits>;
+  getDesktopSettings: () => Promise<DesktopSettings>;
+  setRoamPreset: (preset: string) => Promise<DesktopSettings>;
+  startRoamDraw: () => void;
   openCompanion: () => void;
   parkPet: () => void;
   setIgnoreMouse: (ignore: boolean) => void;
@@ -27,8 +49,20 @@ interface FureverDesktop {
   hidePet: () => void;
   quitApp: () => void;
   showPetMenu: () => void;
+  getLeaveCooldown: () => Promise<DesktopLeaveCooldown | null>;
+  startLeaveCooldown: (petId?: string) => Promise<DesktopLeaveCooldown | null>;
+  setPetBusy: (busy: boolean) => void;
+  setPetPersonality: (payload: { personality?: string; warmed?: boolean }) => void;
   onDesktopPet: (callback: (payload: DesktopSummon) => void) => () => void;
   onDesktopHidden: (callback: () => void) => () => void;
+  onLeaveCooldown: (callback: (payload: DesktopLeaveCooldown) => void) => () => void;
+  onDesktopSettings: (callback: (payload: DesktopSettings) => void) => () => void;
+  onDesktopMotion: (callback: (payload: {
+    active: boolean;
+    state?: "walk" | "sit" | "happy";
+    facing?: 1 | -1;
+    heart?: boolean;
+  }) => void) => () => void;
   onPetCommand: (callback: (command: string) => void) => () => void;
   startDesktopTargetPlacement: (
     mode: "ball" | "treat",

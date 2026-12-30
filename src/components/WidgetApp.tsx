@@ -9,6 +9,7 @@ import { personalityOf, shyWarmedUp } from "../pet/personality";
 import { desktopRoamBox, desktopRoamSpeed, pickRoamTarget, stepToward } from "../pet/roam";
 import { nextWanderDelay, pickWanderAction } from "../pet/wander";
 import {
+  applySimulateDay5,
   atMilestone,
   extendStay,
   loadCustomName,
@@ -18,6 +19,8 @@ import {
   saveCustomName,
   saveState,
   sessionForPet,
+  startDesktopLeaveCooldown,
+  wantsSimulateDay5,
 } from "../storage";
 import type { FosterSession, ShelterPet } from "../types";
 import PixelPet from "./PixelPet";
@@ -125,7 +128,8 @@ export default function WidgetApp() {
   const [session, setSession] = useState<FosterSession | null>(() => {
     const state = loadState();
     const petId = querySummon?.petId ?? state.desktopPetId;
-    return sessionForPet(state.adoptedPets, petId);
+    const live = sessionForPet(state.adoptedPets, petId) ?? (petId && wantsSimulateDay5() ? newSession(petId) : null);
+    return live ? applySimulateDay5(live) : null;
   });
   const [mind, setMind] = useState<BehaviorMind>(initialMind);
   const [customName, setCustomName] = useState<string | null>(() => {
@@ -133,10 +137,13 @@ export default function WidgetApp() {
     return petId ? loadCustomName(petId) : null;
   });
   const [namingOpen, setNamingOpen] = useState(false);
+  const [pointerBusy, setPointerBusy] = useState(false);
   const [nameDraft, setNameDraft] = useState("");
   const [actionOpen, setActionOpen] = useState(false);
   const [bubble, setBubble] = useState<string | null>(null);
   const [day5Open, setDay5Open] = useState(false);
+  const [leaving, setLeaving] = useState(false);
+  const [roamPreset, setRoamPreset] = useState("full");
   const [prop, setProp] = useState<"ball" | "can" | null>(null);
   const drag = useRef<{
     startX: number;
@@ -151,9 +158,12 @@ export default function WidgetApp() {
   const roamTargetRef = useRef<{ x: number; y: number } | null>(null);
   const nameInputRef = useRef<HTMLInputElement | null>(null);
   const chaseBusyRef = useRef(false);
+  const motionBusyRef = useRef(false);
+  const leavingRef = useRef(false);
   const sessionRef = useRef(session);
   mindRef.current = mind;
   sessionRef.current = session;
+  leavingRef.current = leaving;
 
   const pet = rosterPet(summon?.petId ?? null, customPets, summon);
   const shownName = pet ? displayName(pet, customName) : "";
@@ -191,7 +201,16 @@ export default function WidgetApp() {
     const stored = loadCustomName(pet.id);
     setCustomName(stored);
     const live = session ?? sessionForPet(loadState().adoptedPets, pet.id);
-    if (live && atMilestone(live)) setDay5Open(true);
+    const ready = live ? applySimulateDay5(live) : (wantsSimulateDay5() ? applySimulateDay5(newSession(pet.id)) : null);
+    if (ready && (ready.day !== live?.day || !live)) persistSession(ready);
+    if (ready && atMilestone(ready)) setDay5Open(true);
+    window.desktopPet?.setPetPersonality?.({
+      personality: personalityOf(pet),
+      warmed: shyWarmedUp(ready ?? live),
+    });
+    void window.desktopPet?.getDesktopSettings?.().then((settings) => {
+      if (settings?.roamPreset) setRoamPreset(settings.roamPreset);
+    });
   }, [pet?.id]);
 
   useEffect(() => {
@@ -199,12 +218,17 @@ export default function WidgetApp() {
   }, [namingOpen]);
 
   useEffect(() => {
+    const busy = Boolean(actionOpen || namingOpen || day5Open || leaving || bubble || pointerBusy);
+    window.desktopPet?.setPetBusy?.(busy);
+  }, [actionOpen, namingOpen, day5Open, leaving, bubble, pointerBusy]);
+
+  useEffect(() => {
     const stopSummon = window.desktopPet?.onDesktopPet?.((payload) => {
       if (!payload?.petId) return;
       setSummon(payload);
       const latest = loadState();
       setCustomPets(latest.customPets);
-      const nextSession = sessionForPet(latest.adoptedPets, payload.petId) ?? newSession(payload.petId);
+      const nextSession = applySimulateDay5(sessionForPet(latest.adoptedPets, payload.petId) ?? newSession(payload.petId));
       setSession(nextSession);
       saveState({ ...latest, desktopPetId: payload.petId });
       setMind(initialMind());
@@ -225,6 +249,27 @@ export default function WidgetApp() {
       }
       if (command === "pet") interact("pet");
       if (command === "feed" || command === "ball") startPlacement(command);
+    });
+    const stopHidden = window.desktopPet?.onDesktopHidden?.(() => {
+      const live = sessionRef.current;
+      if (!leavingRef.current && live && atMilestone(live)) declineDay5();
+    });
+    const stopSettings = window.desktopPet?.onDesktopSettings?.((settings) => {
+      if (settings?.roamPreset) setRoamPreset(settings.roamPreset);
+    });
+    const stopMotion = window.desktopPet?.onDesktopMotion?.((payload) => {
+      motionBusyRef.current = Boolean(payload?.active);
+      if (!payload?.active) {
+        if (payload?.heart) speak(t("deskCursorHeart"));
+        if (payload?.state) setMind((current) => ({ ...current, state: payload.state === "walk" ? "sit" : payload.state ?? "sit" }));
+        nextAtRef.current = Date.now() + nextWanderDelay(pet ?? undefined);
+        return;
+      }
+      setMind((current) => ({
+        ...current,
+        state: payload.state === "happy" ? "happy" : payload.state === "sit" ? "sit" : "walk",
+        facing: payload.facing === -1 ? -1 : 1,
+      }));
     });
     const stopChase = window.desktopPet?.onDesktopChase?.((payload) => {
       if (payload.phase === "placing" || payload.phase === "waiting") {
@@ -259,6 +304,9 @@ export default function WidgetApp() {
       stopSummon?.();
       stopCommand?.();
       stopChase?.();
+      stopHidden?.();
+      stopSettings?.();
+      stopMotion?.();
     };
   }, [session, pet, customName]);
 
@@ -271,7 +319,7 @@ export default function WidgetApp() {
       const dt = Math.min(0.05, (now - last) / 1000);
       last = now;
       const stamp = Date.now();
-      if (!drag.current && !chaseBusyRef.current && !roamTargetRef.current && stamp >= nextAtRef.current) {
+      if (!drag.current && !chaseBusyRef.current && !motionBusyRef.current && !roamTargetRef.current && stamp >= nextAtRef.current) {
         const action = pickWanderAction(pet);
         if (action === "walk") {
           roamTargetRef.current = { x: Number.NaN, y: Number.NaN };
@@ -281,13 +329,13 @@ export default function WidgetApp() {
           setMind((current) => ({ ...current, state: action }));
         }
       }
-      if (!drag.current && !chaseBusyRef.current && !moving && roamTargetRef.current && window.desktopPet) {
+      if (!drag.current && !chaseBusyRef.current && !motionBusyRef.current && !moving && roamTargetRef.current && window.desktopPet) {
         moving = true;
         Promise.all([
           window.desktopPet.getPetWindowBounds(),
-          window.desktopPet.getScreenWorkArea(),
-        ]).then(([bounds, work]) => {
-          const box = desktopRoamBox(work, bounds.width, bounds.height);
+          window.desktopPet.getRoamLimits?.() ?? window.desktopPet.getScreenWorkArea().then((work) => desktopRoamBox(work)),
+        ]).then(([bounds, roam]) => {
+          const box = "minX" in roam ? roam : desktopRoamBox(roam, bounds.width, bounds.height);
           if (!Number.isFinite(roamTargetRef.current?.x) || !Number.isFinite(roamTargetRef.current?.y)) {
             roamTargetRef.current = pickRoamTarget(bounds.x, bounds.y, box);
           }
@@ -443,6 +491,41 @@ export default function WidgetApp() {
     speak(t("deskThankCan"));
   }
 
+  function declineDay5() {
+    if (!pet || leavingRef.current) return;
+    leavingRef.current = true;
+    setLeaving(true);
+    setDay5Open(false);
+    setActionOpen(false);
+    setNamingOpen(false);
+    setMind((current) => ({ ...current, state: "sit" }));
+    speak(t("deskDay5Goodbye"));
+    startDesktopLeaveCooldown(pet.id);
+    void window.desktopPet?.startLeaveCooldown?.(pet.id);
+    const latest = loadState();
+    saveState({ ...latest, desktopPetId: null });
+    window.setTimeout(() => {
+      window.desktopPet?.hidePet();
+      setSummon(null);
+      setLeaving(false);
+    }, 2400);
+  }
+
+  function roamLabel(preset: string) {
+    if (preset === "bottom") return t("roamBottom");
+    if (preset === "left") return t("roamLeft");
+    if (preset === "right") return t("roamRight");
+    if (preset === "custom") return t("roamCustom");
+    return t("roamFull");
+  }
+
+  function cycleRoamArea() {
+    const order = ["full", "bottom", "left", "right"];
+    const next = order[(Math.max(0, order.indexOf(roamPreset)) + 1) % order.length];
+    setRoamPreset(next);
+    void window.desktopPet?.setRoamPreset?.(next);
+  }
+
   const day5Line = useMemo(() => {
     if (!session) return "";
     return withName(
@@ -493,9 +576,17 @@ export default function WidgetApp() {
           ) : showDay5 ? (
             <>
               <p data-testid="desktop-day5-ask">{day5Line}</p>
-              <button className="primary" type="button" data-testid="desktop-day5-can" onClick={giveCan}>
-                {t("deskDay5Can")}
-              </button>
+              <div className="desktop-day5-actions">
+                <button className="primary" type="button" data-testid="desktop-day5-can" onClick={giveCan}>
+                  {t("deskDay5Can")}
+                </button>
+                <button className="ghost" type="button" data-testid="desktop-day5-decline" onClick={declineDay5}>
+                  {t("deskDay5Decline")}
+                </button>
+                <button className="ghost" type="button" data-testid="desktop-day5-close" onClick={declineDay5}>
+                  {t("deskDay5Close")}
+                </button>
+              </div>
             </>
           ) : (
             <p data-testid="desktop-happy-bubble">{bubble}</p>
@@ -520,6 +611,26 @@ export default function WidgetApp() {
           >
             {t("deskRename")}
           </button>
+          {window.desktopPet?.setRoamPreset && (
+            <>
+              <button
+                type="button"
+                className="desktop-rename"
+                data-testid="desktop-act-roam"
+                onClick={cycleRoamArea}
+              >
+                {t("deskRoamArea", { area: roamLabel(roamPreset) })}
+              </button>
+              <button
+                type="button"
+                className="desktop-rename"
+                data-testid="desktop-act-roam-draw"
+                onClick={() => window.desktopPet?.startRoamDraw?.()}
+              >
+                {t("deskRoamDraw")}
+              </button>
+            </>
+          )}
         </div>
       )}
 
@@ -537,6 +648,7 @@ export default function WidgetApp() {
             moved: false,
             ready: false,
           };
+          setPointerBusy(true);
           window.desktopPet?.getPetWindowBounds().then((bounds) => {
             if (!drag.current) return;
             drag.current.originX = bounds.x;
@@ -558,10 +670,15 @@ export default function WidgetApp() {
         onPointerUp={() => {
           const current = drag.current;
           drag.current = null;
+          setPointerBusy(false);
           roamTargetRef.current = null;
           nextAtRef.current = Date.now() + nextWanderDelay(pet);
           if (current?.moved) window.desktopPet?.clampPetWindow();
           if (current && !current.moved) onPetClick();
+        }}
+        onPointerCancel={() => {
+          drag.current = null;
+          setPointerBusy(false);
         }}
       >
         <span className="desktop-pet-shadow" />

@@ -34,7 +34,16 @@ import {
   stepWander,
   type WanderPose,
 } from "../pet/wander";
-import { atMilestone, extendStay, recordTraitInteraction, saveDesktopCooldown, sessionForPet } from "../storage";
+import {
+  applySimulateDay5,
+  atMilestone,
+  desktopLeaveRemaining,
+  extendStay,
+  recordTraitInteraction,
+  sessionForPet,
+  startDesktopLeaveCooldown,
+  wantsSimulateDay5,
+} from "../storage";
 import type { AdoptPrefs, FosterSession, ShelterPet } from "../types";
 import AdoptPopup from "./AdoptPopup";
 import CourtyardScene from "./CourtyardScene";
@@ -311,6 +320,14 @@ export default function CourtyardHome({
     const id = window.setTimeout(() => setToast(null), 5200);
     return () => window.clearTimeout(id);
   }, [toast]);
+
+  useEffect(() => {
+    if (!wantsSimulateDay5()) return;
+    adoptedRef.current.forEach((session) => {
+      const next = applySimulateDay5(session);
+      if (next.day !== session.day || next.graduated !== session.graduated) onSession(next);
+    });
+  }, [adoptedPets.length, onSession]);
 
   useEffect(() => {
     if (activeTool === "none") return;
@@ -592,13 +609,31 @@ export default function CourtyardHome({
     setGraduatePetId(milestonePet.id);
   }
 
+  function beginDesktopLeaveCooldown(petId: string | null) {
+    if (!petId) return;
+    startDesktopLeaveCooldown(petId);
+    void desktopBridge()?.startLeaveCooldown?.(petId);
+  }
+
+  function desktopPetAtFarewell(): boolean {
+    const current = sessionForPet(adoptedPets, desktopPetId);
+    return Boolean(current && atMilestone(current));
+  }
+
   function returnDesktopPet() {
+    if (desktopPetAtFarewell()) beginDesktopLeaveCooldown(desktopPetId);
     desktopBridge()?.hidePet();
     onClearDesktopPet();
   }
 
-  function summonDesktopPet(pet: ShelterPet, resetCooldown: boolean) {
-    if (resetCooldown) saveDesktopCooldown(pet.id);
+  function summonDesktopPet(pet: ShelterPet) {
+    if (desktopLeaveRemaining() > 0) return;
+    if (desktopPetId && desktopPetId !== pet.id && desktopPetAtFarewell()) {
+      beginDesktopLeaveCooldown(desktopPetId);
+      onClearDesktopPet();
+      setDesktopPickerOpen(true);
+      return;
+    }
     const swapping = Boolean(desktopPetId && desktopPetId !== pet.id);
     if (desktopBridge()) {
       onDesktopPet(pet.id);
@@ -883,8 +918,7 @@ export default function CourtyardHome({
           pets={summonPets}
           focusedPetId={focusedPetId}
           installPetName={installPetName}
-          onSummon={(pet) => summonDesktopPet(pet, true)}
-          onWake={(pet) => summonDesktopPet(pet, false)}
+          onSummon={(pet) => summonDesktopPet(pet)}
           onClose={() => {
             setDesktopPickerOpen(false);
             setInstallPetName(null);

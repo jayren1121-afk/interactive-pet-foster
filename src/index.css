@@ -432,6 +432,11 @@ table.weights td, table.weights th { border-bottom: 1px solid var(--line); paddi
   font-size: 13px;
 }
 .desktop-speech p { margin: 0 0 8px; line-height: 1.35; }
+.desktop-day5-actions {
+  display: grid;
+  gap: 6px;
+}
+.desktop-day5-actions button { width: 100%; }
 .desktop-name-form {
   display: grid;
   grid-template-columns: 1fr auto;

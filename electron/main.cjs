@@ -1,4 +1,4 @@
-const { app, BrowserWindow, Tray, Menu, ipcMain, screen, nativeImage, shell } = require("electron");
+const { app, BrowserWindow, Tray, Menu, ipcMain, screen, nativeImage, shell, dialog } = require("electron");
 const path = require("path");
 const { t } = require("./locale.cjs");
 const {
@@ -7,27 +7,63 @@ const {
   PET_ANCHOR_X,
   CATCH_RADIUS_PX,
   CHASE_TIMEOUT_MS,
-  clampPetPosition,
   bounceFacing,
-  bottomCenterPosition,
   petWindowTargetForScreenPoint,
   petSpriteCenter,
   desktopChaseSpeed,
 } = require("./petBounds.cjs");
+const {
+  resolveRoamArea,
+  clampWindowToLimits,
+  clampPointToRect,
+  customRectFromDrag,
+} = require("./roamArea.cjs");
+const { readSettings, writeSettings } = require("./desktopSettings.cjs");
+const {
+  readCooldown,
+  startCooldown,
+  remainingMs,
+  formatRemain,
+  canSummon,
+} = require("./desktopCooldown.cjs");
+const {
+  CURSOR_POLL_MS,
+  CHASE_BURST_MS,
+  shouldStartCursorChase,
+  followCursorStep,
+  nextChaseCooldownMs,
+  pointInRect,
+} = require("./followCursor.cjs");
 
 const isDev = !app.isPackaged;
 const WEB_COURTYARD_URL = process.env.WEB_COURTYARD_URL || "https://furever-yard-9x4k2m.pages.dev";
 let companionWin = null;
 let petWin = null;
 let overlayWin = null;
+let roamDrawWin = null;
+let noticeWin = null;
 let tray = null;
 let pendingSummon = null;
 let chaseTimer = null;
 let chaseToken = 0;
+let desktopSettings = { roamPreset: "full", customArea: null };
+let petBusy = false;
+let petPersonality = "steady";
+let petWarmed = false;
+let cursorTimer = null;
+let lastCursor = null;
+let cursorChaseUntil = 0;
+let cursorChaseHolding = false;
+let nextCursorChaseAt = 0;
+let walkInTarget = null;
 
 const gotLock = app.requestSingleInstanceLock();
 if (!gotLock) {
   app.quit();
+}
+
+function userDataPath() {
+  return app.getPath("userData");
 }
 
 function indexPath() {
@@ -92,6 +128,56 @@ function registerProtocol() {
   }
 }
 
+function notifyCompanion(channel, payload) {
+  if (companionWin && !companionWin.isDestroyed()) {
+    companionWin.webContents.send(channel, payload);
+  }
+}
+
+function notifyPet(channel, payload) {
+  if (petWin && !petWin.isDestroyed()) {
+    petWin.webContents.send(channel, payload);
+  }
+}
+
+function currentCooldown() {
+  return readCooldown(userDataPath());
+}
+
+function showCooldownNotice() {
+  const record = currentCooldown();
+  const remain = formatRemain(remainingMs(record));
+  hidePetWindowOnly();
+  if (noticeWin && !noticeWin.isDestroyed()) {
+    noticeWin.close();
+  }
+  noticeWin = new BrowserWindow({
+    width: 360,
+    height: 180,
+    resizable: false,
+    minimizable: false,
+    maximizable: false,
+    title: t("cooldownTitle"),
+    backgroundColor: "#fbf4e8",
+    autoHideMenuBar: true,
+    webPreferences: { contextIsolation: true, nodeIntegration: false },
+  });
+  noticeWin.loadFile(path.join(__dirname, "cooldownNotice.html"), {
+    query: { days: String(remain.days), hours: String(remain.hours) },
+  });
+  noticeWin.on("closed", () => {
+    noticeWin = null;
+  });
+  notifyCompanion("desktop-leave-cooldown", record || { until: Date.now() });
+  notifyCompanion("desktop-pet-hidden");
+}
+
+function refuseIfCooling() {
+  if (canSummon(userDataPath())) return false;
+  showCooldownNotice();
+  return true;
+}
+
 function createCompanion() {
   if (companionWin) {
     companionWin.show();
@@ -129,21 +215,45 @@ function displayWorkArea(win) {
   return screen.getPrimaryDisplay().workArea;
 }
 
+function currentRoam(workArea = displayWorkArea(petWin)) {
+  const resolved = resolveRoamArea(
+    { preset: desktopSettings.roamPreset, custom: desktopSettings.customArea },
+    workArea,
+  );
+  if (resolved.fallback && desktopSettings.roamPreset !== "full") {
+    desktopSettings = writeSettings(userDataPath(), { roamPreset: "full", customArea: desktopSettings.customArea });
+    refreshTray();
+    notifyPet("desktop-settings-changed", desktopSettings);
+    notifyCompanion("desktop-settings-changed", desktopSettings);
+  }
+  return resolved;
+}
+
+function clampPetToRoam(x, y, workArea = displayWorkArea(petWin)) {
+  const roam = currentRoam(workArea);
+  return clampWindowToLimits(x, y, roam.limits, WIN_W, WIN_H);
+}
+
 function petAnchor() {
   const work = screen.getPrimaryDisplay().workArea;
-  const pos = bottomCenterPosition(work);
+  const roam = currentRoam(work);
+  const pos = clampPetToRoam(
+    work.x + Math.round((work.width - WIN_W) / 2),
+    work.y + work.height - WIN_H,
+    work,
+  );
   return {
     width: WIN_W,
     height: WIN_H,
     x: pos.x,
-    y: pos.y,
+    y: Math.min(roam.limits.maxY, pos.y),
   };
 }
 
 function placePetWindow(x, y, facing = 1) {
   if (!petWin || petWin.isDestroyed()) return null;
   const work = displayWorkArea(petWin);
-  const clamped = clampPetPosition(x, y, work, WIN_W, WIN_H);
+  const clamped = clampPetToRoam(x, y, work);
   petWin.setBounds({
     x: clamped.x,
     y: clamped.y,
@@ -198,11 +308,31 @@ function finishChase(mode) {
   notifyPetChase({ phase: "arrived", mode });
 }
 
+function roamTargetForScreenPoint(screenX, screenY, workArea) {
+  const roam = currentRoam(workArea);
+  const point = clampPointToRect(screenX, screenY, roam.rect);
+  const placed = petWindowTargetForScreenPoint(point.x, point.y, workArea);
+  const windowPos = clampPetToRoam(placed.x, placed.y, workArea);
+  const sprite = petSpriteCenter(windowPos.x, windowPos.y);
+  const distance = Math.hypot(sprite.x - point.x, sprite.y - point.y);
+  return {
+    ...placed,
+    targetX: point.x,
+    targetY: point.y,
+    x: windowPos.x,
+    y: windowPos.y,
+    spriteX: sprite.x,
+    spriteY: sprite.y,
+    distance,
+    reachable: distance <= CATCH_RADIUS_PX,
+  };
+}
+
 function beginChase(screenX, screenY) {
   if (!overlayWin || overlayWin.isDestroyed() || !petWin || petWin.isDestroyed()) return;
   const meta = overlayWin.chaseMeta || { mode: "ball", personality: "steady", warmed: false };
   const work = displayWorkArea(petWin);
-  const dest = petWindowTargetForScreenPoint(screenX, screenY, work);
+  const dest = roamTargetForScreenPoint(screenX, screenY, work);
   overlayWin.setIgnoreMouseEvents(true, { forward: true });
   overlayWin.webContents.send("desktop-overlay-dropped", {
     x: dest.targetX - work.x,
@@ -260,6 +390,8 @@ function beginChase(screenX, screenY) {
 }
 
 function startTargetPlacement(mode, meta) {
+  if (refuseIfCooling()) return;
+  stopCursorChase(false);
   if (!petWin || petWin.isDestroyed()) createPetWindow();
   if (!petWin || petWin.isDestroyed()) return;
   closeTargetOverlay();
@@ -289,8 +421,8 @@ function startTargetPlacement(mode, meta) {
   });
   overlayWin.chaseMeta = {
     mode: safeMode,
-    personality: meta?.personality || "steady",
-    warmed: Boolean(meta?.warmed),
+    personality: meta?.personality || petPersonality,
+    warmed: Boolean(meta?.warmed ?? petWarmed),
   };
   overlayWin.setAlwaysOnTop(true, "screen-saver");
   overlayWin.setVisibleOnAllWorkspaces(true, { visibleOnFullScreen: true });
@@ -312,30 +444,250 @@ function startTargetPlacement(mode, meta) {
   notifyPetChase({ phase: "placing", mode: safeMode });
 }
 
+function petIsVisible() {
+  return Boolean(petWin && !petWin.isDestroyed() && petWin.isVisible());
+}
+
+function stopCursorPolling() {
+  if (cursorTimer) {
+    clearInterval(cursorTimer);
+    cursorTimer = null;
+  }
+  lastCursor = null;
+  stopCursorChase(false);
+}
+
+function startCursorPolling() {
+  if (cursorTimer || !petIsVisible()) return;
+  cursorTimer = setInterval(tickCursor, CURSOR_POLL_MS);
+}
+
+function notifyMotion(payload) {
+  notifyPet("desktop-motion", payload);
+}
+
+function stopCursorChase(resumeRoam) {
+  const wasActive = cursorChaseUntil > 0 || walkInTarget;
+  cursorChaseUntil = 0;
+  cursorChaseHolding = false;
+  walkInTarget = null;
+  if (wasActive && resumeRoam) notifyMotion({ active: false });
+}
+
+function cursorBusy() {
+  return Boolean(
+    petBusy
+    || overlayWin
+    || roamDrawWin
+    || chaseTimer
+    || !petIsVisible()
+    || currentCooldown(),
+  );
+}
+
+function tickWalkIn() {
+  if (!walkInTarget || !petWin || petWin.isDestroyed()) return false;
+  const bounds = petWin.getBounds();
+  const roam = currentRoam();
+  const stepped = followCursorStep({
+    winX: bounds.x,
+    winY: bounds.y,
+    cursor: {
+      x: walkInTarget.x + WIN_W / 2,
+      y: walkInTarget.y + WIN_H - 36,
+    },
+    areaRect: roam.rect,
+    limits: roam.limits,
+    personality: petPersonality,
+    warmed: petWarmed,
+    dt: CURSOR_POLL_MS / 1000,
+    holding: false,
+  });
+  placePetWindow(stepped.x, stepped.y, stepped.facing);
+  notifyMotion({ active: true, state: "walk", facing: stepped.facing });
+  if (Math.hypot(stepped.x - walkInTarget.x, stepped.y - walkInTarget.y) <= 3) {
+    walkInTarget = null;
+    notifyMotion({ active: false });
+  }
+  return true;
+}
+
+function tickCursor() {
+  if (!petIsVisible()) {
+    stopCursorPolling();
+    return;
+  }
+  if (tickWalkIn()) return;
+  if (cursorBusy()) {
+    if (cursorChaseUntil) stopCursorChase(true);
+    lastCursor = screen.getCursorScreenPoint();
+    return;
+  }
+  const cursor = screen.getCursorScreenPoint();
+  const roam = currentRoam();
+  const now = Date.now();
+  if (cursorChaseUntil) {
+    if (now >= cursorChaseUntil || !pointInRect(cursor.x, cursor.y, roam.rect)) {
+      const heart = cursorChaseHolding || now >= cursorChaseUntil;
+      stopCursorChase(false);
+      nextCursorChaseAt = now + nextChaseCooldownMs();
+      notifyMotion({ active: false, state: heart ? "happy" : "sit", heart });
+      lastCursor = cursor;
+      return;
+    }
+    const bounds = petWin.getBounds();
+    const stepped = followCursorStep({
+      winX: bounds.x,
+      winY: bounds.y,
+      cursor,
+      areaRect: roam.rect,
+      limits: roam.limits,
+      personality: petPersonality,
+      warmed: petWarmed,
+      dt: CURSOR_POLL_MS / 1000,
+      holding: cursorChaseHolding,
+    });
+    cursorChaseHolding = stepped.holding;
+    placePetWindow(stepped.x, stepped.y, stepped.facing);
+    notifyMotion({
+      active: true,
+      state: stepped.state,
+      facing: stepped.facing,
+      heart: stepped.holding && Math.random() < 0.18,
+    });
+    lastCursor = cursor;
+    return;
+  }
+  if (shouldStartCursorChase({
+    cursor,
+    previousCursor: lastCursor,
+    areaRect: roam.rect,
+    personality: petPersonality,
+    warmed: petWarmed,
+    now,
+    nextAllowedAt: nextCursorChaseAt,
+    busy: false,
+  })) {
+    cursorChaseUntil = now + CHASE_BURST_MS;
+    cursorChaseHolding = false;
+    notifyMotion({ active: true, state: "walk", facing: 1 });
+  }
+  lastCursor = cursor;
+}
+
+function startWalkInIfNeeded() {
+  if (!petWin || petWin.isDestroyed()) return;
+  const bounds = petWin.getBounds();
+  const clamped = clampPetToRoam(bounds.x, bounds.y);
+  if (clamped.x !== bounds.x || clamped.y !== bounds.y) {
+    walkInTarget = { x: clamped.x, y: clamped.y };
+    startCursorPolling();
+  } else {
+    placePetWindow(bounds.x, bounds.y);
+  }
+}
+
+function applyRoamSettings(next) {
+  desktopSettings = writeSettings(userDataPath(), next);
+  refreshTray();
+  notifyPet("desktop-settings-changed", desktopSettings);
+  notifyCompanion("desktop-settings-changed", desktopSettings);
+  startWalkInIfNeeded();
+}
+
+function closeRoamDraw() {
+  const win = roamDrawWin;
+  roamDrawWin = null;
+  if (win && !win.isDestroyed()) win.close();
+}
+
+function startRoamDraw() {
+  if (refuseIfCooling()) return;
+  closeRoamDraw();
+  const work = screen.getPrimaryDisplay().workArea;
+  roamDrawWin = new BrowserWindow({
+    x: work.x,
+    y: work.y,
+    width: work.width,
+    height: work.height,
+    transparent: true,
+    frame: false,
+    alwaysOnTop: true,
+    skipTaskbar: true,
+    resizable: false,
+    movable: false,
+    hasShadow: false,
+    fullscreenable: false,
+    backgroundColor: "#00000000",
+    webPreferences: {
+      preload: path.join(__dirname, "roamOverlayPreload.cjs"),
+      contextIsolation: true,
+      nodeIntegration: false,
+    },
+  });
+  roamDrawWin.setAlwaysOnTop(true, "screen-saver");
+  roamDrawWin.setVisibleOnAllWorkspaces(true, { visibleOnFullScreen: true });
+  roamDrawWin.loadFile(path.join(__dirname, "roamOverlay.html"));
+  const openedAt = Date.now();
+  roamDrawWin.webContents.on("before-input-event", (event, input) => {
+    if (input.type === "keyDown" && input.key === "Escape" && Date.now() - openedAt > 800) {
+      event.preventDefault();
+      closeRoamDraw();
+    }
+  });
+  const created = roamDrawWin;
+  created.on("closed", () => {
+    if (roamDrawWin === created) roamDrawWin = null;
+  });
+  roamDrawWin.show();
+  roamDrawWin.focus();
+}
+
+function roamMenuItems() {
+  const current = desktopSettings.roamPreset;
+  const item = (preset, label) => ({
+    label,
+    type: "radio",
+    checked: current === preset,
+    click: () => applyRoamSettings({ ...desktopSettings, roamPreset: preset }),
+  });
+  return [
+    item("full", t("roamFull")),
+    item("bottom", t("roamBottom")),
+    item("left", t("roamLeft")),
+    item("right", t("roamRight")),
+    {
+      label: t("roamDraw"),
+      type: "radio",
+      checked: current === "custom",
+      click: () => startRoamDraw(),
+    },
+  ];
+}
+
 function centerPetOnScreen() {
+  if (refuseIfCooling()) return;
   cancelTargetPlacement();
   if (!petWin) createPetWindow();
   if (!petWin || petWin.isDestroyed()) return;
-  const work = screen.getPrimaryDisplay().workArea;
-  const pos = bottomCenterPosition(work);
-  petWin.setBounds({
-    x: pos.x,
-    y: pos.y,
-    width: WIN_W,
-    height: WIN_H,
-  });
+  const work = displayWorkArea(petWin);
+  const roam = currentRoam(work);
+  const x = Math.round((roam.limits.minX + roam.limits.maxX) / 2);
+  const y = roam.limits.maxY;
+  petWin.setBounds({ x, y, width: WIN_W, height: WIN_H });
   petWin.show();
+  startCursorPolling();
 }
 
 function petIsOffscreen() {
   if (!petWin || petWin.isDestroyed()) return true;
   const bounds = petWin.getBounds();
-  const work = displayWorkArea(petWin);
-  const clamped = clampPetPosition(bounds.x, bounds.y, work, WIN_W, WIN_H);
+  const clamped = clampPetToRoam(bounds.x, bounds.y);
   return clamped.x !== bounds.x || clamped.y !== bounds.y || bounds.width !== WIN_W || bounds.height !== WIN_H;
 }
 
 function bringPetToFront() {
+  if (refuseIfCooling()) return;
   if (!petWin || petWin.isDestroyed()) {
     createPetWindow();
     return;
@@ -343,12 +695,15 @@ function bringPetToFront() {
   petWin.show();
   if (petIsOffscreen()) centerPetOnScreen();
   else clampPetInPlace();
+  startCursorPolling();
 }
 
 function createPetWindow() {
+  if (refuseIfCooling()) return null;
   if (petWin) {
     petWin.show();
     clampPetInPlace();
+    startCursorPolling();
     return petWin;
   }
   const anchor = petAnchor();
@@ -379,47 +734,50 @@ function createPetWindow() {
   petWin.webContents.on("did-finish-load", () => {
     clampPetInPlace();
     if (pendingSummon) petWin.webContents.send("desktop-pet-changed", pendingSummon);
+    petWin.webContents.send("desktop-settings-changed", desktopSettings);
   });
+  petWin.on("show", () => startCursorPolling());
+  petWin.on("hide", () => stopCursorPolling());
   petWin.on("closed", () => {
     petWin = null;
+    stopCursorPolling();
     closeTargetOverlay();
   });
+  startCursorPolling();
   return petWin;
-}
-
-function notifyCompanion(channel, payload) {
-  if (companionWin && !companionWin.isDestroyed()) {
-    companionWin.webContents.send(channel, payload);
-  }
 }
 
 function summonPet(payload) {
   if (!payload?.petId) return;
+  if (refuseIfCooling()) return;
   cancelTargetPlacement();
   pendingSummon = payload;
   const win = createPetWindow();
+  if (!win) return;
   win.show();
   clampPetInPlace();
   win.webContents.send("desktop-pet-changed", payload);
   notifyCompanion("desktop-pet-changed", payload);
+  startCursorPolling();
+}
+
+function hidePetWindowOnly() {
+  cancelTargetPlacement();
+  stopCursorPolling();
+  if (petWin) petWin.hide();
 }
 
 function hidePet() {
-  cancelTargetPlacement();
-  if (petWin) petWin.hide();
+  hidePetWindowOnly();
   notifyCompanion("desktop-pet-hidden");
 }
 
 function parkPet() {
+  if (refuseIfCooling()) return;
   cancelTargetPlacement();
   if (!petWin) return;
-  const work = displayWorkArea(petWin);
-  const parked = clampPetPosition(
-    work.x + work.width - WIN_W - 12,
-    work.y + work.height - WIN_H,
-    work,
-  );
-  placePetWindow(parked.x, parked.y);
+  const roam = currentRoam();
+  placePetWindow(roam.limits.maxX, roam.limits.maxY);
 }
 
 function sendPetCommand(command) {
@@ -434,6 +792,7 @@ function showPetMenu() {
     { label: t("feed"), click: () => sendPetCommand("feed") },
     { label: t("throwBall"), click: () => sendPetCommand("ball") },
     { label: t("renamePet"), click: () => sendPetCommand("rename") },
+    { label: t("roamingArea"), submenu: roamMenuItems() },
     { label: t("openYard"), click: () => createCompanion() },
     { label: t("hidePet"), click: () => hidePet() },
     { type: "separator" },
@@ -442,31 +801,41 @@ function showPetMenu() {
   menu.popup({ window: petWin });
 }
 
+function trayTemplate() {
+  return [
+    { label: t("openCompanion"), click: () => createCompanion() },
+    { label: t("openWebCourtyard"), click: () => openWebCourtyard() },
+    {
+      label: t("showPet"),
+      click: () => {
+        if (refuseIfCooling()) return;
+        if (!petWin) createPetWindow();
+        else {
+          petWin.show();
+          clampPetInPlace();
+          startCursorPolling();
+        }
+      },
+    },
+    { label: t("roamingArea"), submenu: roamMenuItems() },
+    { label: t("centerPet"), click: () => centerPetOnScreen() },
+    { label: t("parkPet"), click: () => parkPet() },
+    { type: "separator" },
+    { label: t("quit"), click: () => app.quit() },
+  ];
+}
+
+function refreshTray() {
+  if (!tray) return;
+  tray.setContextMenu(Menu.buildFromTemplate(trayTemplate()));
+}
+
 function buildTray() {
   const iconPath = path.join(__dirname, "..", app.isPackaged ? "dist" : "public", "favicon.png");
   const image = nativeImage.createFromPath(iconPath).resize({ width: 18, height: 18 });
   tray = new Tray(image);
   tray.setToolTip(t("trayTip"));
-  tray.setContextMenu(
-    Menu.buildFromTemplate([
-      { label: t("openCompanion"), click: () => createCompanion() },
-      { label: t("openWebCourtyard"), click: () => openWebCourtyard() },
-      {
-        label: t("showPet"),
-        click: () => {
-          if (!petWin) createPetWindow();
-          else {
-            petWin.show();
-            clampPetInPlace();
-          }
-        },
-      },
-      { label: t("centerPet"), click: () => centerPetOnScreen() },
-      { label: t("parkPet"), click: () => parkPet() },
-      { type: "separator" },
-      { label: t("quit"), click: () => app.quit() },
-    ]),
-  );
+  refreshTray();
   tray.on("click", () => createCompanion());
 }
 
@@ -500,20 +869,24 @@ if (gotLock) {
   });
 
   app.whenReady().then(() => {
+    desktopSettings = readSettings(userDataPath());
     registerProtocol();
     buildTray();
 
     screen.on("display-metrics-changed", () => {
       cancelTargetPlacement();
+      currentRoam();
       clampPetInPlace();
     });
     screen.on("display-removed", () => {
       cancelTargetPlacement();
+      currentRoam();
       clampPetInPlace();
     });
 
     const launchedByProtocol = handleProtocolArgv(process.argv);
     if (!launchedByProtocol) launchDirectSession();
+    if (process.argv.includes("--draw-roam-area") || process.env.DRAW_ROAM_AREA === "1") startRoamDraw();
 
     ipcMain.handle("pet-move", (_e, payload) => {
       if (!petWin) return null;
@@ -529,11 +902,40 @@ if (gotLock) {
       return { x: placed.x, y: placed.y, width: WIN_W, height: WIN_H };
     });
     ipcMain.handle("screen-work-area", () => displayWorkArea(petWin));
+    ipcMain.handle("roam-limits", () => {
+      const roam = currentRoam();
+      return { ...roam.limits, preset: roam.preset };
+    });
+    ipcMain.handle("desktop-settings", () => desktopSettings);
+    ipcMain.handle("set-roam-preset", (_e, preset) => {
+      if (preset === "custom") {
+        startRoamDraw();
+        return desktopSettings;
+      }
+      applyRoamSettings({ ...desktopSettings, roamPreset: preset });
+      return desktopSettings;
+    });
+    ipcMain.handle("leave-cooldown", () => currentCooldown());
+    ipcMain.handle("start-leave-cooldown", (_e, petId) => {
+      const record = startCooldown(userDataPath(), petId || "");
+      stopCursorPolling();
+      notifyCompanion("desktop-leave-cooldown", record);
+      return record;
+    });
     ipcMain.on("open-companion", () => createCompanion());
     ipcMain.on("park-pet", () => parkPet());
     ipcMain.on("hide-pet", () => hidePet());
     ipcMain.on("quit-app", () => app.quit());
     ipcMain.on("pet-menu", () => showPetMenu());
+    ipcMain.on("start-roam-draw", () => startRoamDraw());
+    ipcMain.on("pet-busy", (_e, busy) => {
+      petBusy = Boolean(busy);
+      if (petBusy) stopCursorChase(true);
+    });
+    ipcMain.on("pet-personality", (_e, payload) => {
+      petPersonality = payload?.personality || petPersonality;
+      petWarmed = Boolean(payload?.warmed);
+    });
     ipcMain.on("desktop-pet", (_e, payload) => {
       const petId = typeof payload === "string" ? payload : payload?.petId;
       summonPet({
@@ -553,6 +955,29 @@ if (gotLock) {
     });
     ipcMain.on("desktop-target-cancel", () => {
       cancelTargetPlacement();
+    });
+    ipcMain.on("roam-draw-cancel", () => closeRoamDraw());
+    ipcMain.on("roam-draw-finish", (_e, payload) => {
+      const work = screen.getPrimaryDisplay().workArea;
+      const start = {
+        x: payload?.start?.x,
+        y: payload?.start?.y,
+      };
+      const end = {
+        x: payload?.end?.x,
+        y: payload?.end?.y,
+      };
+      const rect = customRectFromDrag(start, end, work);
+      closeRoamDraw();
+      if (!rect) {
+        startRoamDraw();
+        dialog.showMessageBox({
+          type: "info",
+          message: t("roamAreaSmall"),
+        });
+        return;
+      }
+      applyRoamSettings({ roamPreset: "custom", customArea: rect });
     });
   });
 }
