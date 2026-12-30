@@ -306,19 +306,6 @@ const en = {
   deskJoySteadyBall: "Ball secured. Ready when you are.",
   deskChaseBall: "Got the ball!! That was an awesome throw!",
   deskChaseTreat: "Yum!! Best treat ever!",
-  webPetHide: "Hide",
-  webPetShow: "Show Web Pet",
-  webPetDropBall: "Click anywhere on the page to drop the ball (Esc or right-click to cancel)",
-  webPetDropTreat: "Click anywhere on the page to place the treat (Esc or right-click to cancel)",
-  webPetButton: "Web Pet",
-  webPetMenuTitle: "Web Pet",
-  webPetMenuLead: "Show or hide the roaming pet, then choose who walks across the page.",
-  webPetShowAction: "Show",
-  webPetHideAction: "Hide",
-  webPetChoose: "Choose which pet roams",
-  webPetDefault: "Default companion",
-  webPetRoaming: "Roaming now",
-  webPetMenuClose: "Close",
 } as const;
 
 

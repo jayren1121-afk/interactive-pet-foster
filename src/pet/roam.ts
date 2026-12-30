@@ -10,15 +10,6 @@ export interface RoamBox {
   maxY: number;
 }
 
-export function viewportRoamBox(size: number, pad = 12): RoamBox {
-  return {
-    minX: pad,
-    maxX: Math.max(pad, window.innerWidth - size - pad),
-    minY: pad,
-    maxY: Math.max(pad, window.innerHeight - size - pad),
-  };
-}
-
 export function desktopRoamBox(
   work: { x: number; y: number; width: number; height: number },
   winW = 380,
