@@ -33,7 +33,16 @@ export default function AdoptPopup({ roster, saved, adoptedIds = [], courtyardFu
   const [step, setStep] = useState<"prefs" | "results">("prefs");
 
   const prefs: AdoptPrefs = { species, personalities, rhythm };
-  const results = useMemo(() => matchPetsFromPrefs(prefs, roster).slice(0, 5), [prefs, roster]);
+  const results = useMemo(() => {
+    const ranked = matchPetsFromPrefs(prefs, roster);
+    const top = ranked.slice(0, 5);
+    const extras = ranked.filter((row) => {
+      if (!row.pet.custom) return false;
+      if (top.some((item) => item.pet.id === row.pet.id)) return false;
+      return prefs.species === "either" || prefs.species === row.pet.species;
+    });
+    return [...top, ...extras];
+  }, [prefs, roster]);
 
   function toggleChip(id: PersonalityChip) {
     setPersonalities((list) => (list.includes(id) ? list.filter((x) => x !== id) : [...list, id]));
