@@ -11,6 +11,17 @@ interface DesktopLeaveCooldown {
   petId?: string;
 }
 
+interface DesktopFosterClock {
+  day: number;
+  maxDays: number;
+  startedAt: number;
+  cansGifted: number;
+  pets: number;
+  feeds: number;
+  plays: number;
+  pendingReset: boolean;
+}
+
 interface DesktopRoamLimits {
   minX: number;
   maxX: number;
@@ -51,6 +62,8 @@ interface FureverDesktop {
   showPetMenu: () => void;
   getLeaveCooldown: () => Promise<DesktopLeaveCooldown | null>;
   startLeaveCooldown: (petId?: string) => Promise<DesktopLeaveCooldown | null>;
+  getDesktopClock: (sessions?: Array<{ petId?: string; day?: number; maxDays?: number; cansGifted?: number; pets?: number; feeds?: number; plays?: number; startedAt?: number; graduated?: boolean }>) => Promise<DesktopFosterClock | null>;
+  saveDesktopClock: (clock: DesktopFosterClock) => Promise<DesktopFosterClock | null>;
   setPetBusy: (busy: boolean) => void;
   setPetPersonality: (payload: { personality?: string; warmed?: boolean }) => void;
   onDesktopPet: (callback: (payload: DesktopSummon) => void) => () => void;

@@ -35,6 +35,14 @@ import {
   type WanderPose,
 } from "../pet/wander";
 import {
+  desktopClockAtMilestone,
+  ensureLocalDesktopClock,
+  loadLocalDesktopClock,
+  markDesktopClockPendingReset,
+  persistDesktopClock,
+  syncDesktopClock,
+} from "../desktopClock";
+import {
   applySimulateDay5,
   atMilestone,
   desktopLeaveRemaining,
@@ -330,6 +338,10 @@ export default function CourtyardHome({
   }, [adoptedPets.length, onSession]);
 
   useEffect(() => {
+    void syncDesktopClock(adoptedRef.current, desktopLeaveRemaining() > 0, false);
+  }, [adoptedPets.length, desktopPetId]);
+
+  useEffect(() => {
     if (activeTool === "none") return;
     const onKey = (event: KeyboardEvent) => {
       if (event.key === "Escape") exitTool();
@@ -611,13 +623,15 @@ export default function CourtyardHome({
 
   function beginDesktopLeaveCooldown(petId: string | null) {
     if (!petId) return;
+    const pending = markDesktopClockPendingReset(ensureLocalDesktopClock(adoptedPets, desktopLeaveRemaining() > 0));
+    void persistDesktopClock(pending);
     startDesktopLeaveCooldown(petId);
     void desktopBridge()?.startLeaveCooldown?.(petId);
   }
 
   function desktopPetAtFarewell(): boolean {
-    const current = sessionForPet(adoptedPets, desktopPetId);
-    return Boolean(current && atMilestone(current));
+    const clock = loadLocalDesktopClock() ?? ensureLocalDesktopClock(adoptedPets, desktopLeaveRemaining() > 0);
+    return desktopClockAtMilestone(clock);
   }
 
   function returnDesktopPet() {

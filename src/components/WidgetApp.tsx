@@ -9,9 +9,18 @@ import { personalityOf, shyWarmedUp } from "../pet/personality";
 import { desktopRoamBox, desktopRoamSpeed, pickRoamTarget, stepToward } from "../pet/roam";
 import { nextWanderDelay, pickWanderAction } from "../pet/wander";
 import {
-  applySimulateDay5,
-  atMilestone,
-  extendStay,
+  addDesktopClockInteraction,
+  applySimulateDay5Clock,
+  desktopClockAtMilestone,
+  ensureLocalDesktopClock,
+  extendDesktopClock,
+  markDesktopClockPendingReset,
+  persistDesktopClock,
+  syncDesktopClock,
+  type DesktopFosterClock,
+} from "../desktopClock";
+import {
+  desktopLeaveRemaining,
   loadCustomName,
   loadState,
   newSession,
@@ -20,7 +29,6 @@ import {
   saveState,
   sessionForPet,
   startDesktopLeaveCooldown,
-  wantsSimulateDay5,
 } from "../storage";
 import type { FosterSession, ShelterPet } from "../types";
 import PixelPet from "./PixelPet";
@@ -128,8 +136,11 @@ export default function WidgetApp() {
   const [session, setSession] = useState<FosterSession | null>(() => {
     const state = loadState();
     const petId = querySummon?.petId ?? state.desktopPetId;
-    const live = sessionForPet(state.adoptedPets, petId) ?? (petId && wantsSimulateDay5() ? newSession(petId) : null);
-    return live ? applySimulateDay5(live) : null;
+    return sessionForPet(state.adoptedPets, petId) ?? (petId ? newSession(petId) : null);
+  });
+  const [clock, setClock] = useState<DesktopFosterClock>(() => {
+    const state = loadState();
+    return ensureLocalDesktopClock(state.adoptedPets, desktopLeaveRemaining() > 0, true);
   });
   const [mind, setMind] = useState<BehaviorMind>(initialMind);
   const [customName, setCustomName] = useState<string | null>(() => {
@@ -161,8 +172,10 @@ export default function WidgetApp() {
   const motionBusyRef = useRef(false);
   const leavingRef = useRef(false);
   const sessionRef = useRef(session);
+  const clockRef = useRef(clock);
   mindRef.current = mind;
   sessionRef.current = session;
+  clockRef.current = clock;
   leavingRef.current = leaving;
 
   const pet = rosterPet(summon?.petId ?? null, customPets, summon);
@@ -200,13 +213,17 @@ export default function WidgetApp() {
     if (!pet) return;
     const stored = loadCustomName(pet.id);
     setCustomName(stored);
-    const live = session ?? sessionForPet(loadState().adoptedPets, pet.id);
-    const ready = live ? applySimulateDay5(live) : (wantsSimulateDay5() ? applySimulateDay5(newSession(pet.id)) : null);
-    if (ready && (ready.day !== live?.day || !live)) persistSession(ready);
-    if (ready && atMilestone(ready)) setDay5Open(true);
+    const live = session ?? sessionForPet(loadState().adoptedPets, pet.id) ?? newSession(pet.id);
+    if (!session) persistSession(live);
+    const readyClock = applySimulateDay5Clock(clockRef.current);
+    if (readyClock.day !== clockRef.current.day) {
+      setClock(readyClock);
+      void persistDesktopClock(readyClock);
+    }
+    if (desktopClockAtMilestone(readyClock)) setDay5Open(true);
     window.desktopPet?.setPetPersonality?.({
       personality: personalityOf(pet),
-      warmed: shyWarmedUp(ready ?? live),
+      warmed: shyWarmedUp(live),
     });
     void window.desktopPet?.getDesktopSettings?.().then((settings) => {
       if (settings?.roamPreset) setRoamPreset(settings.roamPreset);
@@ -228,15 +245,24 @@ export default function WidgetApp() {
       setSummon(payload);
       const latest = loadState();
       setCustomPets(latest.customPets);
-      const nextSession = applySimulateDay5(sessionForPet(latest.adoptedPets, payload.petId) ?? newSession(payload.petId));
+      const nextSession = sessionForPet(latest.adoptedPets, payload.petId) ?? newSession(payload.petId);
       setSession(nextSession);
-      saveState({ ...latest, desktopPetId: payload.petId });
+      saveState({
+        ...latest,
+        desktopPetId: payload.petId,
+        adoptedPets: latest.adoptedPets.some((item) => item.petId === nextSession.petId)
+          ? latest.adoptedPets
+          : [...latest.adoptedPets, nextSession],
+      });
+      const nextClock = applySimulateDay5Clock(clockRef.current);
+      setClock(nextClock);
+      void persistDesktopClock(nextClock);
       setMind(initialMind());
       setCustomName(loadCustomName(payload.petId));
       setNamingOpen(false);
       setActionOpen(false);
       setBubble(null);
-      setDay5Open(atMilestone(nextSession));
+      setDay5Open(desktopClockAtMilestone(nextClock));
       roamTargetRef.current = null;
       nextAtRef.current = Date.now() + nextWanderDelay();
     });
@@ -251,8 +277,7 @@ export default function WidgetApp() {
       if (command === "feed" || command === "ball") startPlacement(command);
     });
     const stopHidden = window.desktopPet?.onDesktopHidden?.(() => {
-      const live = sessionRef.current;
-      if (!leavingRef.current && live && atMilestone(live)) declineDay5();
+      if (!leavingRef.current && desktopClockAtMilestone(clockRef.current)) declineDay5();
     });
     const stopSettings = window.desktopPet?.onDesktopSettings?.((settings) => {
       if (settings?.roamPreset) setRoamPreset(settings.roamPreset);
@@ -411,9 +436,12 @@ export default function WidgetApp() {
       hunger: kind === "feed" ? Math.max(0, live.hunger - 22) : live.hunger,
     };
     persistSession(next);
+    const nextClock = addDesktopClockInteraction(clockRef.current, kind === "feed" ? "treat" : "ball");
+    setClock(nextClock);
+    void persistDesktopClock(nextClock);
     recordTraitInteraction(pet.traits);
     speak(t(kind === "feed" ? "deskChaseTreat" : "deskChaseBall"));
-    if (atMilestone(next)) setDay5Open(true);
+    if (desktopClockAtMilestone(nextClock)) setDay5Open(true);
   }
 
   function interact(kind: DeskAction) {
@@ -435,9 +463,12 @@ export default function WidgetApp() {
       hunger: kind === "feed" ? Math.max(0, live.hunger - 22) : live.hunger,
     };
     persistSession(next);
+    const nextClock = addDesktopClockInteraction(clockRef.current, kind);
+    setClock(nextClock);
+    void persistDesktopClock(nextClock);
     recordTraitInteraction(pet.traits);
     speak(t(joyKey(pet, next, kind)));
-    if (atMilestone(next)) setDay5Open(true);
+    if (desktopClockAtMilestone(nextClock)) setDay5Open(true);
   }
 
   function confirmName() {
@@ -449,8 +480,7 @@ export default function WidgetApp() {
     setActionOpen(false);
     setMind((current) => ({ ...current, state: "happy" }));
     setBubble(t("deskNameDone", { name: saved }));
-    const live = session ?? sessionForPet(loadState().adoptedPets, pet.id);
-    if (live && atMilestone(live)) {
+    if (desktopClockAtMilestone(clockRef.current)) {
       window.setTimeout(() => {
         setBubble(null);
         setDay5Open(true);
@@ -468,12 +498,12 @@ export default function WidgetApp() {
       setNameDraft("");
       return;
     }
-    if (session && atMilestone(session) && !day5Open && !bubble) {
+    if (desktopClockAtMilestone(clock) && !day5Open && !bubble) {
       setDay5Open(true);
       setActionOpen(false);
       return;
     }
-    if (day5Open && session && atMilestone(session)) {
+    if (day5Open && desktopClockAtMilestone(clock)) {
       setActionOpen((open) => !open);
       return;
     }
@@ -483,8 +513,17 @@ export default function WidgetApp() {
 
   function giveCan() {
     if (!pet || !session) return;
-    const next = extendStay(session, shownName);
-    persistSession(next);
+    const nextClock = extendDesktopClock(clockRef.current);
+    setClock(nextClock);
+    void persistDesktopClock(nextClock);
+    persistSession({
+      ...session,
+      cansGifted: session.cansGifted + 1,
+      donated: true,
+      hunger: 0,
+      trust: Math.min(100, session.trust + 14),
+      energy: Math.min(100, session.energy + 12),
+    });
     setDay5Open(false);
     setActionOpen(false);
     setMind((current) => ({ ...current, state: "happy" }));
@@ -500,6 +539,9 @@ export default function WidgetApp() {
     setNamingOpen(false);
     setMind((current) => ({ ...current, state: "sit" }));
     speak(t("deskDay5Goodbye"));
+    const pending = markDesktopClockPendingReset(clockRef.current);
+    setClock(pending);
+    void persistDesktopClock(pending);
     startDesktopLeaveCooldown(pet.id);
     void window.desktopPet?.startLeaveCooldown?.(pet.id);
     const latest = loadState();
@@ -527,22 +569,31 @@ export default function WidgetApp() {
   }
 
   const day5Line = useMemo(() => {
-    if (!session) return "";
     return withName(
       shownName,
-      t("deskDay5Ask", { days: session.maxDays, pets: session.pets, balls: session.plays }),
+      t("deskDay5Ask", { days: clock.maxDays, pets: clock.pets, balls: clock.plays }),
     );
-  }, [session, shownName]);
+  }, [clock, shownName]);
+
+  useEffect(() => {
+    const latest = loadState();
+    void syncDesktopClock(latest.adoptedPets, desktopLeaveRemaining() > 0, true).then((next) => {
+      setClock(next);
+      if (desktopClockAtMilestone(next)) setDay5Open(true);
+    });
+  }, [pet?.id]);
 
   if (!pet) return null;
 
   const size = Math.min(132, Math.max(72, breedSpriteSize(pet.breedId, 108)));
-  const showDay5 = Boolean(day5Open && session && atMilestone(session) && customName);
+  const showDay5 = Boolean(day5Open && desktopClockAtMilestone(clock) && customName);
 
   return (
     <div
       className="widget-root"
       data-testid="desktop-pet-root"
+      data-desktop-day={clock.day}
+      data-desktop-max-days={clock.maxDays}
       onContextMenu={(event) => {
         event.preventDefault();
         window.desktopPet?.showPetMenu();

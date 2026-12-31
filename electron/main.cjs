@@ -27,6 +27,14 @@ const {
   canSummon,
 } = require("./desktopCooldown.cjs");
 const {
+  ensureClockFile,
+  readClockFile,
+  writeClockFile,
+  normalizeClock,
+  freshClock,
+  markClockPendingReset,
+} = require("./desktopClock.cjs");
+const {
   CURSOR_POLL_MS,
   CHASE_BURST_MS,
   shouldStartCursorChase,
@@ -142,6 +150,21 @@ function notifyPet(channel, payload) {
 
 function currentCooldown() {
   return readCooldown(userDataPath());
+}
+
+function currentClock(sessions) {
+  return readClockFile(userDataPath()) || ensureClockFile(userDataPath(), sessions);
+}
+
+function beginFreshStayIfRestEnded() {
+  if (currentCooldown()) return currentClock();
+  const clock = currentClock();
+  if (clock?.pendingReset) return saveClock(freshClock());
+  return clock;
+}
+
+function saveClock(clock) {
+  return writeClockFile(userDataPath(), normalizeClock(clock));
 }
 
 function showCooldownNotice() {
@@ -688,6 +711,7 @@ function petIsOffscreen() {
 
 function bringPetToFront() {
   if (refuseIfCooling()) return;
+  beginFreshStayIfRestEnded();
   if (!petWin || petWin.isDestroyed()) {
     createPetWindow();
     return;
@@ -700,6 +724,7 @@ function bringPetToFront() {
 
 function createPetWindow() {
   if (refuseIfCooling()) return null;
+  beginFreshStayIfRestEnded();
   if (petWin) {
     petWin.show();
     clampPetInPlace();
@@ -750,6 +775,7 @@ function createPetWindow() {
 function summonPet(payload) {
   if (!payload?.petId) return;
   if (refuseIfCooling()) return;
+  beginFreshStayIfRestEnded();
   cancelTargetPlacement();
   pendingSummon = payload;
   const win = createPetWindow();
@@ -918,10 +944,14 @@ if (gotLock) {
     ipcMain.handle("leave-cooldown", () => currentCooldown());
     ipcMain.handle("start-leave-cooldown", (_e, petId) => {
       const record = startCooldown(userDataPath(), petId || "");
+      const clock = readClockFile(userDataPath());
+      if (clock) saveClock(markClockPendingReset(clock));
       stopCursorPolling();
       notifyCompanion("desktop-leave-cooldown", record);
       return record;
     });
+    ipcMain.handle("desktop-clock", (_e, sessions) => currentClock(sessions));
+    ipcMain.handle("save-desktop-clock", (_e, clock) => saveClock(clock));
     ipcMain.on("open-companion", () => createCompanion());
     ipcMain.on("park-pet", () => parkPet());
     ipcMain.on("hide-pet", () => hidePet());

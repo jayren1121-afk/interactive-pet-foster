@@ -6,7 +6,8 @@ import { petName } from "./data/display";
 import { SEED_ROSTER } from "./data/roster";
 import { htmlLang, t } from "./i18n";
 import { isShelterRoute } from "./shelter/route";
-import { loadDesktopLeaveCooldown, loadState, newSession, saveDesktopLeaveCooldown, saveState } from "./storage";
+import { syncDesktopClock } from "./desktopClock";
+import { desktopLeaveRemaining, loadDesktopLeaveCooldown, loadState, newSession, saveDesktopLeaveCooldown, saveState } from "./storage";
 import type { AdoptPrefs, FosterSession, ShelterPet } from "./types";
 
 const isWidget = new URLSearchParams(window.location.search).get("widget") === "1";
@@ -68,6 +69,7 @@ function CompanionApp() {
     void api.getLeaveCooldown?.().then((record) => {
       if (record?.until && record.until > Date.now()) saveDesktopLeaveCooldown(record.until, record.petId);
     });
+    void syncDesktopClock(loadState().adoptedPets, desktopLeaveRemaining() > 0, false);
     return () => {
       stopSummon();
       stopHidden();

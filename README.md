@@ -11,7 +11,7 @@ The app includes 18 pixel-art breeds, including Mixed Breed, and 3 illustrated c
 - Web courtyard: [https://furever-yard-9x4k2m.pages.dev](https://furever-yard-9x4k2m.pages.dev)
 - Windows one-click installer: [InteractivePet-Setup.exe](https://github.com/jayren1121-afk/interactive-pet-foster/releases/latest/download/InteractivePet-Setup.exe)
 
-Download `InteractivePet-Setup.exe`, double-click it, and the app installs automatically. No unzipping is needed. A direct launch shows the desktop pet and opens the web courtyard. After install, **Move to Desktop** on the web courtyard can summon the pet. Only one pet stays on the desktop at a time, and you can switch courtyard pets freely.
+Download `InteractivePet-Setup.exe`, double-click it, and the app installs automatically. No unzipping is needed. A direct launch shows the desktop pet and opens the web courtyard. After install, **Move to Desktop** on the web courtyard can summon the pet. Only one pet stays on the desktop at a time, and you can switch courtyard pets freely. Switching pets keeps the current desktop stay going.
 
 The tray menu includes **Roaming Area**: Full Screen (default), Bottom Strip, Left Half, Right Half, or Draw Custom Area. The pet stays inside that area, and a custom area can be drawn by dragging a rectangle (Esc cancels). If the saved area no longer fits the current display, the pet returns to Full Screen. While the pet is on the desktop, it may notice the mouse moving inside its roaming area and chase the cursor for a few seconds, more often for playful pets and rarely for shy or calm pets. Ball, treat, naming, and farewell moments take priority.
 
