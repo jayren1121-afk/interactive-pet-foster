@@ -1,0 +1,62 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <title>Interactive Pet</title>
+    <style>
+      html, body {
+        margin: 0;
+        width: 100%;
+        height: 100%;
+        overflow: hidden;
+        background: transparent;
+        user-select: none;
+      }
+      .can {
+        width: 56px;
+        height: 64px;
+        margin: 8px auto 0;
+        image-rendering: pixelated;
+      }
+      .lid {
+        width: 48px;
+        height: 8px;
+        margin: 0 auto;
+        background: #5c6b73;
+        border: 2px solid #2f3a40;
+        border-radius: 2px;
+      }
+      .bin {
+        width: 40px;
+        height: 42px;
+        margin: 2px auto 0;
+        background: #7d8b93;
+        border: 2px solid #2f3a40;
+        border-radius: 0 0 6px 6px;
+        position: relative;
+      }
+      .bin:before, .bin:after {
+        content: "";
+        position: absolute;
+        top: 6px;
+        width: 3px;
+        height: 28px;
+        background: #2f3a40;
+      }
+      .bin:before { left: 10px; }
+      .bin:after { right: 10px; }
+      .can.toss .lid { transform: translateY(-6px) rotate(-12deg); }
+    </style>
+  </head>
+  <body>
+    <div class="can" id="can" aria-hidden="true">
+      <div class="lid"></div>
+      <div class="bin"></div>
+    </div>
+    <script>
+      window.helperOverlay?.onToss?.(() => {
+        document.getElementById("can").classList.add("toss");
+      });
+    </script>
+  </body>
+</html>

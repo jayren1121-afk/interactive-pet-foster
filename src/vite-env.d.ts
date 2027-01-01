@@ -33,6 +33,10 @@ interface DesktopRoamLimits {
 interface DesktopSettings {
   roamPreset: string;
   customArea: { x: number; y: number; width: number; height: number } | null;
+  helperTrashDrop?: boolean;
+  helperRecycleReact?: boolean;
+  helperDownloadParcel?: boolean;
+  trashDropConfirmed?: boolean;
 }
 
 interface FureverDesktop {
@@ -85,6 +89,15 @@ interface FureverDesktop {
     phase: "placing" | "waiting" | "running" | "arrived" | "cancelled";
     mode?: "ball" | "treat";
     facing?: 1 | -1;
+  }) => void) => () => void;
+  pathForFile: (file: File) => string;
+  dropFiles: (paths: string[]) => void;
+  answerTrashConfirm: (accepted: boolean) => void;
+  openDownloadParcel: () => void;
+  onDesktopHelper: (callback: (payload: {
+    phase: string;
+    count?: number;
+    failed?: number;
   }) => void) => () => void;
 }
 

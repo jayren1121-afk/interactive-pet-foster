@@ -1,0 +1,112 @@
+const fs = require("fs");
+const path = require("path");
+const { execFileSync } = require("child_process");
+
+const HELPER_THROTTLE_MS = 30000;
+const DOWNLOAD_STABLE_MS = 800;
+const PARTIAL_DOWNLOAD_EXTS = [".crdownload", ".part", ".tmp", ".opdownload", ".partial", ".download"];
+
+function isPartialDownload(fileName) {
+  const name = String(fileName || "").trim().toLowerCase();
+  if (!name || name.startsWith(".")) return true;
+  return PARTIAL_DOWNLOAD_EXTS.some((ext) => name.endsWith(ext));
+}
+
+function isCompletedDownloadName(fileName) {
+  return !isPartialDownload(fileName);
+}
+
+function shouldThrottle(lastAt, now = Date.now(), windowMs = HELPER_THROTTLE_MS) {
+  const last = Number(lastAt) || 0;
+  return last > 0 && now - last < windowMs;
+}
+
+function downloadSizeStable(previousSize, nextSize) {
+  const prev = Number(previousSize);
+  const next = Number(nextSize);
+  return Number.isFinite(prev) && Number.isFinite(next) && prev >= 0 && prev === next;
+}
+
+function trashCornerPoint(areaRect) {
+  if (!areaRect) return { x: 0, y: 0 };
+  return {
+    x: Math.round(areaRect.x + areaRect.width - 36),
+    y: Math.round(areaRect.y + areaRect.height - 28),
+  };
+}
+
+function countDirEntries(dirPath) {
+  try {
+    return fs.readdirSync(dirPath).filter((name) => name.toLowerCase() !== "desktop.ini").length;
+  } catch {
+    return null;
+  }
+}
+
+function currentUserSid() {
+  if (process.platform !== "win32") return null;
+  try {
+    const out = execFileSync("whoami", ["/user", "/fo", "csv", "/nh"], {
+      encoding: "utf8",
+      windowsHide: true,
+    });
+    const match = String(out).match(/S-1-[0-9-]+/i);
+    return match ? match[0] : null;
+  } catch {
+    return null;
+  }
+}
+
+function recycleBinDir() {
+  if (process.platform !== "win32") return null;
+  const drive = process.env.SystemDrive || "C:";
+  const root = path.join(`${drive}\\`, "$Recycle.Bin");
+  const sid = currentUserSid();
+  if (sid) {
+    const own = path.join(root, sid);
+    if (fs.existsSync(own)) return own;
+  }
+  try {
+    const entries = fs.readdirSync(root, { withFileTypes: true });
+    const sidDir = entries.find((entry) => entry.isDirectory() && /^S-1-/i.test(entry.name));
+    return sidDir ? path.join(root, sidDir.name) : null;
+  } catch {
+    return null;
+  }
+}
+
+function recycleItemCount(dirPath = recycleBinDir()) {
+  if (!dirPath) return null;
+  return countDirEntries(dirPath);
+}
+
+function uniqueExistingPaths(paths) {
+  const seen = new Set();
+  const next = [];
+  for (const raw of Array.isArray(paths) ? paths : []) {
+    const item = String(raw || "").trim();
+    if (!item || seen.has(item)) continue;
+    seen.add(item);
+    try {
+      if (fs.existsSync(item)) next.push(item);
+    } catch {
+      // Skip paths the process cannot inspect.
+    }
+  }
+  return next;
+}
+
+module.exports = {
+  HELPER_THROTTLE_MS,
+  DOWNLOAD_STABLE_MS,
+  PARTIAL_DOWNLOAD_EXTS,
+  isPartialDownload,
+  isCompletedDownloadName,
+  shouldThrottle,
+  downloadSizeStable,
+  trashCornerPoint,
+  countDirEntries,
+  recycleBinDir,
+  recycleItemCount,
+  uniqueExistingPaths,
+};

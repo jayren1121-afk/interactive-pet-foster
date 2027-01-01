@@ -5,10 +5,18 @@ const { PRESETS, normalizeRect } = require("./roamArea.cjs");
 const DEFAULTS = {
   roamPreset: "full",
   customArea: null,
+  helperTrashDrop: true,
+  helperRecycleReact: true,
+  helperDownloadParcel: true,
+  trashDropConfirmed: false,
 };
 
 function settingsFile(userData) {
   return path.join(userData, "desktop-settings.json");
+}
+
+function asBool(value, fallback) {
+  return typeof value === "boolean" ? value : fallback;
 }
 
 function sanitize(raw) {
@@ -17,6 +25,10 @@ function sanitize(raw) {
   return {
     roamPreset: preset === "custom" && !customArea ? "full" : preset,
     customArea,
+    helperTrashDrop: asBool(raw?.helperTrashDrop, true),
+    helperRecycleReact: asBool(raw?.helperRecycleReact, true),
+    helperDownloadParcel: asBool(raw?.helperDownloadParcel, true),
+    trashDropConfirmed: raw?.trashDropConfirmed === true,
   };
 }
 

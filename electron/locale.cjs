@@ -24,6 +24,10 @@ const STRINGS = {
     roamDraw: "Draw Custom Area...",
     roamAreaSmall: "That area is too small. Draw a larger rectangle.",
     cooldownTitle: "Desktop is resting",
+    desktopHelpers: "Desktop Helpers",
+    helperTrashDrop: "Take dropped files to Recycle Bin",
+    helperRecycleReact: "React when files go to Recycle Bin",
+    helperDownloadParcel: "Deliver new downloads",
   },
 };
 

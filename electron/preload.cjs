@@ -1,4 +1,4 @@
-const { contextBridge, ipcRenderer } = require("electron");
+const { contextBridge, ipcRenderer, webUtils } = require("electron");
 
 const desktopApi = {
   isDesktop: true,
@@ -60,6 +60,21 @@ const desktopApi = {
     const listener = (_event, payload) => callback(payload);
     ipcRenderer.on("desktop-chase", listener);
     return () => ipcRenderer.removeListener("desktop-chase", listener);
+  },
+  pathForFile: (file) => {
+    try {
+      return webUtils.getPathForFile(file);
+    } catch {
+      return file?.path || "";
+    }
+  },
+  dropFiles: (paths) => ipcRenderer.send("desktop-file-drop", paths),
+  answerTrashConfirm: (accepted) => ipcRenderer.send("desktop-trash-confirm", Boolean(accepted)),
+  openDownloadParcel: () => ipcRenderer.send("desktop-open-parcel"),
+  onDesktopHelper: (callback) => {
+    const listener = (_event, payload) => callback(payload);
+    ipcRenderer.on("desktop-helper", listener);
+    return () => ipcRenderer.removeListener("desktop-helper", listener);
   },
 };
 

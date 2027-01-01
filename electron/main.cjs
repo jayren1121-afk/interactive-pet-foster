@@ -42,6 +42,7 @@ const {
   nextChaseCooldownMs,
   pointInRect,
 } = require("./followCursor.cjs");
+const { createHelperRuntime } = require("./desktopHelperRuntime.cjs");
 
 const isDev = !app.isPackaged;
 const WEB_COURTYARD_URL = process.env.WEB_COURTYARD_URL || "https://furever-yard-9x4k2m.pages.dev";
@@ -64,6 +65,8 @@ let cursorChaseUntil = 0;
 let cursorChaseHolding = false;
 let nextCursorChaseAt = 0;
 let walkInTarget = null;
+let helperRuntime = null;
+let helperWalkToken = 0;
 
 const gotLock = app.requestSingleInstanceLock();
 if (!gotLock) {
@@ -244,7 +247,7 @@ function currentRoam(workArea = displayWorkArea(petWin)) {
     workArea,
   );
   if (resolved.fallback && desktopSettings.roamPreset !== "full") {
-    desktopSettings = writeSettings(userDataPath(), { roamPreset: "full", customArea: desktopSettings.customArea });
+    desktopSettings = writeSettings(userDataPath(), { ...desktopSettings, roamPreset: "full" });
     refreshTray();
     notifyPet("desktop-settings-changed", desktopSettings);
     notifyCompanion("desktop-settings-changed", desktopSettings);
@@ -503,9 +506,85 @@ function cursorBusy() {
     || overlayWin
     || roamDrawWin
     || chaseTimer
+    || helperRuntime?.isBusy()
     || !petIsVisible()
     || currentCooldown(),
   );
+}
+
+function walkPetTo(screenX, screenY) {
+  return new Promise((resolve) => {
+    if (!petWin || petWin.isDestroyed()) {
+      resolve();
+      return;
+    }
+    stopCursorChase(false);
+    const work = displayWorkArea(petWin);
+    const dest = roamTargetForScreenPoint(screenX, screenY, work);
+    const speed = desktopChaseSpeed(petPersonality, petWarmed);
+    const token = ++helperWalkToken;
+    let last = Date.now();
+    const timer = setInterval(() => {
+      if (token !== helperWalkToken || !petWin || petWin.isDestroyed()) {
+        clearInterval(timer);
+        resolve();
+        return;
+      }
+      const now = Date.now();
+      const dt = Math.min(0.05, (now - last) / 1000);
+      last = now;
+      const bounds = petWin.getBounds();
+      const sprite = petSpriteCenter(bounds.x, bounds.y);
+      const distToTarget = Math.hypot(dest.targetX - sprite.x, dest.targetY - sprite.y);
+      const dx = dest.x - bounds.x;
+      const dy = dest.y - bounds.y;
+      const dist = Math.hypot(dx, dy);
+      const facing = dx === 0 ? 1 : dx > 0 ? 1 : -1;
+      notifyMotion({ active: true, state: "walk", facing });
+      if (distToTarget <= CATCH_RADIUS_PX || dist <= 2) {
+        placePetWindow(dest.x, dest.y, facing);
+        clearInterval(timer);
+        resolve();
+        return;
+      }
+      const step = Math.min(dist, speed * dt);
+      placePetWindow(
+        Math.round(bounds.x + (dx / dist) * step),
+        Math.round(bounds.y + (dy / dist) * step),
+        facing,
+      );
+    }, 16);
+    setTimeout(() => {
+      if (token === helperWalkToken) {
+        helperWalkToken += 1;
+        clearInterval(timer);
+        resolve();
+      }
+    }, CHASE_TIMEOUT_MS);
+  });
+}
+
+function startHelperRuntime() {
+  if (helperRuntime) return helperRuntime;
+  helperRuntime = createHelperRuntime({
+    getSettings: () => desktopSettings,
+    saveSettings: (next) => {
+      desktopSettings = writeSettings(userDataPath(), next);
+      refreshTray();
+      notifyPet("desktop-settings-changed", desktopSettings);
+    },
+    isPetBusy: () => petBusy,
+    isChaseBusy: () => Boolean(chaseTimer || overlayWin || roamDrawWin),
+    petIsVisible,
+    isCooling: () => Boolean(currentCooldown()),
+    notifyPet,
+    displayWorkArea: () => displayWorkArea(petWin),
+    currentRoam,
+    stopCursorChase: () => stopCursorChase(true),
+    walkPetTo,
+  });
+  helperRuntime.start();
+  return helperRuntime;
 }
 
 function tickWalkIn() {
@@ -664,6 +743,24 @@ function startRoamDraw() {
   });
   roamDrawWin.show();
   roamDrawWin.focus();
+}
+
+function helperMenuItems() {
+  const toggle = (key, label) => ({
+    label,
+    type: "checkbox",
+    checked: Boolean(desktopSettings[key]),
+    click: (item) => {
+      desktopSettings = writeSettings(userDataPath(), { ...desktopSettings, [key]: item.checked });
+      refreshTray();
+      notifyPet("desktop-settings-changed", desktopSettings);
+    },
+  });
+  return [
+    toggle("helperTrashDrop", t("helperTrashDrop")),
+    toggle("helperRecycleReact", t("helperRecycleReact")),
+    toggle("helperDownloadParcel", t("helperDownloadParcel")),
+  ];
 }
 
 function roamMenuItems() {
@@ -844,6 +941,7 @@ function trayTemplate() {
       },
     },
     { label: t("roamingArea"), submenu: roamMenuItems() },
+    { label: t("desktopHelpers"), submenu: helperMenuItems() },
     { label: t("centerPet"), click: () => centerPetOnScreen() },
     { label: t("parkPet"), click: () => parkPet() },
     { type: "separator" },
@@ -898,6 +996,7 @@ if (gotLock) {
     desktopSettings = readSettings(userDataPath());
     registerProtocol();
     buildTray();
+    startHelperRuntime();
 
     screen.on("display-metrics-changed", () => {
       cancelTargetPlacement();
@@ -913,6 +1012,9 @@ if (gotLock) {
     const launchedByProtocol = handleProtocolArgv(process.argv);
     if (!launchedByProtocol) launchDirectSession();
     if (process.argv.includes("--draw-roam-area") || process.env.DRAW_ROAM_AREA === "1") startRoamDraw();
+    if (process.env.HELPER_DEMO === "trash" || process.env.HELPER_DEMO === "parcel") {
+      setTimeout(() => helperRuntime?.runDemo(process.env.HELPER_DEMO), 1600);
+    }
 
     ipcMain.handle("pet-move", (_e, payload) => {
       if (!petWin) return null;
@@ -961,6 +1063,16 @@ if (gotLock) {
     ipcMain.on("pet-busy", (_e, busy) => {
       petBusy = Boolean(busy);
       if (petBusy) stopCursorChase(true);
+      else helperRuntime?.drain();
+    });
+    ipcMain.on("desktop-file-drop", (_e, paths) => {
+      helperRuntime?.queueTrashDrop(paths);
+    });
+    ipcMain.on("desktop-trash-confirm", (_e, accepted) => {
+      helperRuntime?.answerTrashConfirm(accepted);
+    });
+    ipcMain.on("desktop-open-parcel", () => {
+      helperRuntime?.openParcel();
     });
     ipcMain.on("pet-personality", (_e, payload) => {
       petPersonality = payload?.personality || petPersonality;
@@ -1007,7 +1119,7 @@ if (gotLock) {
         });
         return;
       }
-      applyRoamSettings({ roamPreset: "custom", customArea: rect });
+      applyRoamSettings({ ...desktopSettings, roamPreset: "custom", customArea: rect });
     });
   });
 }
