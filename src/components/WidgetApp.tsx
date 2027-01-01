@@ -157,7 +157,7 @@ export default function WidgetApp() {
   const [roamPreset, setRoamPreset] = useState("full");
   const [prop, setProp] = useState<"ball" | "can" | null>(null);
   const [helperCarry, setHelperCarry] = useState<"file" | "parcel" | null>(null);
-  const [helperConfirm, setHelperConfirm] = useState(false);
+  const bubbleTimer = useRef<number | null>(null);
   const [helperHop, setHelperHop] = useState(false);
   const [fileDragOver, setFileDragOver] = useState(false);
   const [parcelReady, setParcelReady] = useState(false);
@@ -241,13 +241,18 @@ export default function WidgetApp() {
   }, [namingOpen]);
 
   useEffect(() => {
-    const busy = Boolean(actionOpen || namingOpen || day5Open || leaving || bubble || pointerBusy || helperConfirm);
+    const busy = Boolean(actionOpen || namingOpen || day5Open || leaving || bubble || pointerBusy);
     window.desktopPet?.setPetBusy?.(busy);
-  }, [actionOpen, namingOpen, day5Open, leaving, bubble, pointerBusy, helperConfirm]);
+  }, [actionOpen, namingOpen, day5Open, leaving, bubble, pointerBusy]);
 
   useEffect(() => {
-    if (helperConfirm || fileDragOver) window.desktopPet?.setIgnoreMouse?.(false);
-  }, [helperConfirm, fileDragOver]);
+    const hold = Boolean(actionOpen || namingOpen || day5Open || leaving);
+    window.desktopPet?.setHelperHold?.(hold);
+  }, [actionOpen, namingOpen, day5Open, leaving]);
+
+  useEffect(() => {
+    if (fileDragOver) window.desktopPet?.setIgnoreMouse?.(false);
+  }, [fileDragOver]);
 
   useEffect(() => {
     const stopSummon = window.desktopPet?.onDesktopPet?.((payload) => {
@@ -271,7 +276,7 @@ export default function WidgetApp() {
       setCustomName(loadCustomName(payload.petId));
       setNamingOpen(false);
       setActionOpen(false);
-      setBubble(null);
+      clearBubble();
       setDay5Open(desktopClockAtMilestone(nextClock));
       roamTargetRef.current = null;
       nextAtRef.current = Date.now() + nextWanderDelay();
@@ -315,15 +320,12 @@ export default function WidgetApp() {
     const stopHelper = window.desktopPet?.onDesktopHelper?.((payload) => {
       const phase = payload?.phase;
       if (phase === "confirm-trash") {
-        setHelperConfirm(true);
         setFileDragOver(false);
         setActionOpen(false);
-        setBubble(null);
-        window.desktopPet?.setIgnoreMouse?.(false);
+        clearBubble();
         return;
       }
       if (phase === "carry-file" || phase === "toss-file") {
-        setHelperConfirm(false);
         setHelperCarry("file");
         setParcelReady(false);
         setMind((current) => ({ ...current, state: "walk" }));
@@ -333,21 +335,17 @@ export default function WidgetApp() {
       if (phase === "trash-done") {
         setHelperCarry(null);
         setMind((current) => ({ ...current, state: "happy" }));
-        speak(t("deskTrashDone"));
-        window.setTimeout(() => setBubble(null), 2200);
+        speak(t("deskTrashDone"), 2200);
         return;
       }
       if (phase === "trash-fail") {
         setHelperCarry(null);
-        speak(t("deskTrashFail"));
-        window.setTimeout(() => setBubble(null), 2600);
+        speak(t("deskTrashFail"), 2600);
         return;
       }
       if (phase === "trash-cancel") {
-        setHelperConfirm(false);
         setHelperCarry(null);
-        speak(t("deskTrashNope"));
-        window.setTimeout(() => setBubble(null), 1800);
+        speak(t("deskTrashNope"), 1800);
         return;
       }
       if (phase === "recycle-run") {
@@ -358,9 +356,8 @@ export default function WidgetApp() {
       if (phase === "recycle-happy") {
         setMind((current) => ({ ...current, state: "happy" }));
         setHelperHop(true);
-        speak(t("deskRecycleHappy"));
+        speak(t("deskRecycleHappy"), 2200);
         window.setTimeout(() => setHelperHop(false), 500);
-        window.setTimeout(() => setBubble(null), 2200);
         return;
       }
       if (phase === "carry-parcel") {
@@ -374,16 +371,14 @@ export default function WidgetApp() {
         setHelperCarry("parcel");
         setParcelReady(true);
         setMind((current) => ({ ...current, state: "happy" }));
-        speak(t("deskParcelHint"));
-        window.setTimeout(() => setBubble(null), 4000);
+        speak(t("deskParcelHint"), 4000);
         return;
       }
       if (phase === "idle") {
         setHelperCarry(null);
         setParcelReady(false);
-        setHelperConfirm(false);
         setHelperHop(false);
-        setBubble(null);
+        clearBubble();
       }
     });
     const stopChase = window.desktopPet?.onDesktopChase?.((payload) => {
@@ -496,8 +491,22 @@ export default function WidgetApp() {
     });
   }
 
-  function speak(line: string) {
-    setBubble(withName(shownName || petName(pet!), line));
+  function clearBubble() {
+    if (bubbleTimer.current) {
+      window.clearTimeout(bubbleTimer.current);
+      bubbleTimer.current = null;
+    }
+    setBubble(null);
+  }
+
+  function speak(line: string, ms = 2400) {
+    const next = withName(shownName || petName(pet!), line);
+    if (bubbleTimer.current) window.clearTimeout(bubbleTimer.current);
+    setBubble(next);
+    bubbleTimer.current = window.setTimeout(() => {
+      bubbleTimer.current = null;
+      setBubble((current) => (current === next ? null : current));
+    }, ms);
   }
 
   function startPlacement(kind: "feed" | "ball") {
@@ -572,10 +581,10 @@ export default function WidgetApp() {
     setNamingOpen(false);
     setActionOpen(false);
     setMind((current) => ({ ...current, state: "happy" }));
-    setBubble(t("deskNameDone", { name: saved }));
+    speak(t("deskNameDone", { name: saved }), 1800);
     if (desktopClockAtMilestone(clockRef.current)) {
       window.setTimeout(() => {
-        setBubble(null);
+        clearBubble();
         setDay5Open(true);
       }, 1800);
     }
@@ -587,7 +596,7 @@ export default function WidgetApp() {
       setNamingOpen(true);
       setActionOpen(false);
       setDay5Open(false);
-      setBubble(null);
+      clearBubble();
       setNameDraft("");
       return;
     }
@@ -690,28 +699,19 @@ export default function WidgetApp() {
       data-desktop-max-days={clock.maxDays}
       onDragEnter={(event) => {
         event.preventDefault();
-        window.desktopPet?.setIgnoreMouse?.(false);
-        setFileDragOver(true);
       }}
       onDragOver={(event) => {
         event.preventDefault();
-        if (event.dataTransfer) event.dataTransfer.dropEffect = "move";
-        window.desktopPet?.setIgnoreMouse?.(false);
-      }}
-      onDragLeave={(event) => {
-        if (event.currentTarget.contains(event.relatedTarget as Node | null)) return;
-        setFileDragOver(false);
       }}
       onDrop={(event) => {
         event.preventDefault();
-        setFileDragOver(false);
       }}
       onContextMenu={(event) => {
         event.preventDefault();
         window.desktopPet?.showPetMenu();
       }}
     >
-      {(namingOpen || bubble || showDay5 || helperConfirm || fileDragOver) && (
+      {(namingOpen || bubble || showDay5 || fileDragOver) && (
         <div className="desktop-speech" data-testid="desktop-speech">
           {namingOpen ? (
             <>
@@ -735,34 +735,6 @@ export default function WidgetApp() {
                   {t("deskNameSave")}
                 </button>
               </form>
-            </>
-          ) : helperConfirm ? (
-            <>
-              <p data-testid="desktop-trash-ask">{t("deskTrashAsk")}</p>
-              <div className="desktop-trash-confirm">
-                <button
-                  className="primary"
-                  type="button"
-                  data-testid="desktop-trash-yes"
-                  onClick={() => {
-                    setHelperConfirm(false);
-                    window.desktopPet?.answerTrashConfirm?.(true);
-                  }}
-                >
-                  {t("deskTrashYes")}
-                </button>
-                <button
-                  className="ghost"
-                  type="button"
-                  data-testid="desktop-trash-no"
-                  onClick={() => {
-                    setHelperConfirm(false);
-                    window.desktopPet?.answerTrashConfirm?.(false);
-                  }}
-                >
-                  {t("deskTrashNo")}
-                </button>
-              </div>
             </>
           ) : fileDragOver && !showDay5 ? (
             <p data-testid="desktop-drop-cue">{t("deskDropCue")}</p>

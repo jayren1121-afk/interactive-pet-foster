@@ -59,6 +59,7 @@ let chaseTimer = null;
 let chaseToken = 0;
 let desktopSettings = { roamPreset: "full", customArea: null };
 let petBusy = false;
+let helperHold = false;
 let petPersonality = "steady";
 let petWarmed = false;
 let cursorTimer = null;
@@ -79,6 +80,7 @@ let lastFileDropKey = "";
 let dropReady = false;
 let lastDropBoundsKey = "";
 let lastDropBoundsLogAt = 0;
+let hoverLeaveTimer = null;
 
 const gotLock = app.requestSingleInstanceLock();
 if (!gotLock) {
@@ -587,9 +589,14 @@ function startHelperRuntime() {
       notifyPet("desktop-settings-changed", desktopSettings);
     },
     isPetBusy: () => petBusy,
+    isHelperHold: () => helperHold,
     setTrashConfirmOpen: (open) => {
       trashConfirmOpen = Boolean(open);
-      if (trashConfirmOpen) applyPetIgnoreMouse(false);
+      if (trashConfirmOpen) {
+        if (dropWin && !dropWin.isDestroyed() && dropWin.isVisible()) dropWin.hide();
+      } else {
+        syncDropTarget();
+      }
     },
     isChaseBusy: () => Boolean(chaseTimer || overlayWin || roamDrawWin),
     petIsVisible,
@@ -599,6 +606,8 @@ function startHelperRuntime() {
     currentRoam,
     stopCursorChase: () => stopCursorChase(true),
     walkPetTo,
+    logDrop,
+    petBounds: () => (petWin && !petWin.isDestroyed() ? petWin.getBounds() : null),
   });
   helperRuntime.start();
   return helperRuntime;
@@ -900,7 +909,16 @@ function createPetWindow() {
 }
 
 function petMustCatchMouse() {
-  return Boolean(dropHovering || trashConfirmOpen);
+  return Boolean(dropHovering);
+}
+
+function setDropHover(over) {
+  const next = Boolean(over) && Boolean(desktopSettings.helperTrashDrop);
+  if (dropHovering === next) return;
+  dropHovering = next;
+  notifyPet("desktop-file-hover", dropHovering);
+  logDrop("hover-cue", { over: dropHovering });
+  if (dropHovering) applyPetIgnoreMouse(false);
 }
 
 function applyPetIgnoreMouse(ignore) {
@@ -960,6 +978,10 @@ function logDropBounds(reason) {
 }
 
 function syncDropTarget() {
+  if (trashConfirmOpen) {
+    if (dropWin && !dropWin.isDestroyed() && dropWin.isVisible()) dropWin.hide();
+    return;
+  }
   if (!dropWin || dropWin.isDestroyed() || !petWin || petWin.isDestroyed() || !petWin.isVisible()) {
     if (dropWin && !dropWin.isDestroyed() && dropWin.isVisible()) dropWin.hide();
     return;
@@ -1048,8 +1070,11 @@ function stopDropTarget() {
     clearInterval(dropPoll);
     dropPoll = null;
   }
-  dropHovering = false;
-  notifyPet("desktop-file-hover", false);
+  if (hoverLeaveTimer) {
+    clearTimeout(hoverLeaveTimer);
+    hoverLeaveTimer = null;
+  }
+  setDropHover(false);
   if (dropWin && !dropWin.isDestroyed()) dropWin.hide();
 }
 
@@ -1060,15 +1085,28 @@ function registerDropIpc() {
     logDrop(payload?.event || "renderer", payload || {});
   });
   ipcMain.on("desktop-file-drop", (_e, paths) => {
-    dropHovering = false;
-    notifyPet("desktop-file-hover", false);
+    if (hoverLeaveTimer) {
+      clearTimeout(hoverLeaveTimer);
+      hoverLeaveTimer = null;
+    }
+    setDropHover(false);
     logDrop("main-file-drop", { paths: normalizeDropPaths(paths) });
     queueDroppedFiles(paths);
   });
   ipcMain.on("desktop-file-hover", (_e, over) => {
-    dropHovering = Boolean(over) && Boolean(desktopSettings.helperTrashDrop);
-    notifyPet("desktop-file-hover", dropHovering);
-    if (dropHovering) applyPetIgnoreMouse(false);
+    if (over) {
+      if (hoverLeaveTimer) {
+        clearTimeout(hoverLeaveTimer);
+        hoverLeaveTimer = null;
+      }
+      setDropHover(true);
+      return;
+    }
+    if (hoverLeaveTimer) clearTimeout(hoverLeaveTimer);
+    hoverLeaveTimer = setTimeout(() => {
+      hoverLeaveTimer = null;
+      setDropHover(false);
+    }, 220);
   });
   ipcMain.on("desktop-drop-pointer", (_e, payload) => {
     handleDropPointer(payload);
@@ -1077,13 +1115,23 @@ function registerDropIpc() {
 
 function queueDroppedFiles(paths) {
   const next = normalizeDropPaths(paths);
-  if (!next.length) return;
+  if (!next.length) {
+    logDrop("main-drop-rejected", { reason: "empty-paths", paths });
+    return;
+  }
   const key = next.join("|");
   const now = Date.now();
-  if (key === lastFileDropKey && now - lastFileDropAt < 800) return;
+  if (key === lastFileDropKey && now - lastFileDropAt < 800) {
+    logDrop("main-drop-rejected", { reason: "deduped", paths: next, ageMs: now - lastFileDropAt });
+    return;
+  }
   lastFileDropKey = key;
   lastFileDropAt = now;
-  helperRuntime?.queueTrashDrop(next);
+  if (!helperRuntime) {
+    logDrop("main-drop-rejected", { reason: "helper-runtime-missing", paths: next });
+    return;
+  }
+  helperRuntime.queueTrashDrop(next);
 }
 
 function handleDropPointer(payload) {
@@ -1315,10 +1363,13 @@ if (gotLock) {
     ipcMain.on("pet-busy", (_e, busy) => {
       petBusy = Boolean(busy);
       if (petBusy) stopCursorChase(true);
-      else helperRuntime?.drain();
+    });
+    ipcMain.on("helper-hold", (_e, hold) => {
+      helperHold = Boolean(hold);
+      logDrop("helper-hold", { hold: helperHold });
+      if (!helperHold) helperRuntime?.drain();
     });
     ipcMain.on("desktop-trash-confirm", (_e, accepted) => {
-      trashConfirmOpen = false;
       helperRuntime?.answerTrashConfirm(accepted);
     });
     ipcMain.on("desktop-open-parcel", () => {

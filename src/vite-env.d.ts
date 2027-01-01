@@ -69,6 +69,7 @@ interface FureverDesktop {
   getDesktopClock: (sessions?: Array<{ petId?: string; day?: number; maxDays?: number; cansGifted?: number; pets?: number; feeds?: number; plays?: number; startedAt?: number; graduated?: boolean }>) => Promise<DesktopFosterClock | null>;
   saveDesktopClock: (clock: DesktopFosterClock) => Promise<DesktopFosterClock | null>;
   setPetBusy: (busy: boolean) => void;
+  setHelperHold: (hold: boolean) => void;
   setPetPersonality: (payload: { personality?: string; warmed?: boolean }) => void;
   onDesktopPet: (callback: (payload: DesktopSummon) => void) => () => void;
   onDesktopHidden: (callback: () => void) => () => void;

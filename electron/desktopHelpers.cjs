@@ -147,20 +147,76 @@ function normalizeDropPaths(paths) {
     .filter(Boolean);
 }
 
-function uniqueExistingPaths(paths) {
-  const seen = new Set();
+function candidateDropPaths(item) {
+  const raw = String(item || "").trim();
   const next = [];
+  const add = (value) => {
+    const text = String(value || "").trim();
+    if (text && !next.includes(text)) next.push(text);
+  };
+  add(raw);
+  add(path.normalize(raw));
+  try {
+    add(raw.normalize("NFC"));
+    add(raw.normalize("NFD"));
+  } catch {
+    // Keep the original path if Unicode normalization is unavailable.
+  }
+  if (process.platform === "win32" && raw && !raw.startsWith("\\\\?\\")) {
+    add(`\\\\?\\${raw}`);
+  }
+  return next;
+}
+
+function pathExists(item) {
+  let lastError = "not found";
+  for (const candidate of candidateDropPaths(item)) {
+    try {
+      if (fs.existsSync(candidate)) return { ok: true, matched: candidate };
+    } catch (error) {
+      lastError = String(error && error.message ? error.message : error);
+      continue;
+    }
+    try {
+      fs.statSync(candidate);
+      return { ok: true, matched: candidate };
+    } catch (error) {
+      lastError = String(error && error.message ? error.message : error);
+    }
+  }
+  return { ok: false, error: lastError };
+}
+
+function inspectDropPaths(paths) {
+  const seen = new Set();
+  const existing = [];
+  const missing = [];
   for (const raw of Array.isArray(paths) ? paths : []) {
     const item = String(raw || "").trim();
     if (!item || seen.has(item)) continue;
     seen.add(item);
-    try {
-      if (fs.existsSync(item)) next.push(item);
-    } catch {
-      // Skip paths the process cannot inspect.
-    }
+    const check = pathExists(item);
+    if (check.ok) existing.push(item);
+    else missing.push({ path: item, error: check.error || "not found" });
   }
-  return next;
+  return { existing, missing };
+}
+
+function confirmWindowBounds(petBounds, workArea) {
+  const width = 240;
+  const height = 118;
+  const work = workArea || { x: 0, y: 0, width: 1280, height: 720 };
+  const pet = petBounds || { x: work.x + 40, y: work.y + 40, width: 380, height: 460 };
+  let x = Math.round(pet.x + pet.width + 8);
+  if (x + width > work.x + work.width - 8) x = Math.round(pet.x - width - 8);
+  x = Math.round(Math.max(work.x + 8, Math.min(work.x + work.width - width - 8, x)));
+  let y = Math.round(pet.y + pet.height - height - 48);
+  y = Math.round(Math.max(work.y + 8, Math.min(work.y + work.height - height - 8, y)));
+  return { x, y, width, height };
+}
+
+function uniqueExistingPaths(paths) {
+  return inspectDropPaths(paths).existing;
 }
 
 module.exports = {
@@ -176,6 +232,10 @@ module.exports = {
   recycleBinDir,
   recycleItemCount,
   uniqueExistingPaths,
+  inspectDropPaths,
+  pathExists,
+  candidateDropPaths,
+  confirmWindowBounds,
   DROP_PAD_PX,
   DROP_SPRITE_PX,
   petDropHitRect,

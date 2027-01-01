@@ -10,13 +10,15 @@ const {
   trashCornerPoint,
   recycleBinDir,
   recycleItemCount,
-  uniqueExistingPaths,
+  inspectDropPaths,
+  confirmWindowBounds,
 } = require("./desktopHelpers.cjs");
 
 function createHelperRuntime(api) {
   let helperBusy = false;
   let helperQueue = [];
   let trashWin = null;
+  let confirmWin = null;
   let recycleTimer = null;
   let recycleWatcher = null;
   let recycleCount = null;
@@ -30,19 +32,29 @@ function createHelperRuntime(api) {
   let parcelPath = null;
   let parcelClickable = false;
   let confirmWait = null;
+  let drainRetry = null;
+  let lastBlockedKey = "";
 
   function settings() {
     return api.getSettings();
   }
 
+  function log(event, payload) {
+    api.logDrop?.(event, payload || {});
+  }
+
+  function blockedReasons() {
+    const reasons = [];
+    if (api.isHelperHold?.() || (!api.isHelperHold && api.isPetBusy())) reasons.push("helper-hold");
+    if (api.isChaseBusy()) reasons.push("chase-or-overlay");
+    if (helperBusy) reasons.push("helper-busy");
+    if (!api.petIsVisible()) reasons.push("pet-hidden");
+    if (api.isCooling()) reasons.push("cooling");
+    return reasons;
+  }
+
   function blocked() {
-    return Boolean(
-      api.isPetBusy()
-      || api.isChaseBusy()
-      || helperBusy
-      || !api.petIsVisible()
-      || api.isCooling(),
-    );
+    return blockedReasons().length > 0;
   }
 
   function notify(payload) {
@@ -50,12 +62,24 @@ function createHelperRuntime(api) {
   }
 
   function drain() {
-    if (blocked() || !helperQueue.length) return;
+    if (!helperQueue.length) return;
+    const reasons = blockedReasons();
+    if (reasons.length) {
+      const key = reasons.join(",");
+      if (key !== lastBlockedKey) {
+        lastBlockedKey = key;
+        log("helper-queue-blocked", { reasons, queued: helperQueue.length });
+      }
+      return;
+    }
+    lastBlockedKey = "";
     const job = helperQueue.shift();
     helperBusy = true;
     Promise.resolve()
       .then(job)
-      .catch(() => undefined)
+      .catch((error) => {
+        log("helper-job-error", { message: String(error && error.message ? error.message : error) });
+      })
       .finally(() => {
         helperBusy = false;
         drain();
@@ -70,6 +94,12 @@ function createHelperRuntime(api) {
   function closeTrashCan() {
     const win = trashWin;
     trashWin = null;
+    if (win && !win.isDestroyed()) win.close();
+  }
+
+  function closeConfirmWin() {
+    const win = confirmWin;
+    confirmWin = null;
     if (win && !win.isDestroyed()) win.close();
   }
 
@@ -114,26 +144,92 @@ function createHelperRuntime(api) {
     return new Promise((resolve) => setTimeout(resolve, ms));
   }
 
+  function showTrashConfirmWindow() {
+    closeConfirmWin();
+    const work = api.displayWorkArea();
+    const pet = api.petBounds?.() || { x: work.x + 40, y: work.y + 40, width: 380, height: 460 };
+    const bounds = confirmWindowBounds(pet, work);
+    confirmWin = new BrowserWindow({
+      ...bounds,
+      show: false,
+      transparent: true,
+      frame: false,
+      alwaysOnTop: true,
+      skipTaskbar: true,
+      resizable: false,
+      movable: false,
+      minimizable: false,
+      maximizable: false,
+      hasShadow: true,
+      focusable: true,
+      fullscreenable: false,
+      backgroundColor: "#00000000",
+      webPreferences: {
+        preload: path.join(__dirname, "trashConfirmPreload.cjs"),
+        contextIsolation: true,
+        nodeIntegration: false,
+        sandbox: false,
+      },
+    });
+    confirmWin.setAlwaysOnTop(true, "screen-saver");
+    confirmWin.setVisibleOnAllWorkspaces(true, { visibleOnFullScreen: true });
+    confirmWin.webContents.on("did-fail-load", (_event, code, desc) => {
+      log("confirm-load-error", { code, desc });
+      if (confirmWait) answerTrashConfirm(false);
+    });
+    confirmWin.webContents.on("did-finish-load", () => {
+      if (!confirmWin || confirmWin.isDestroyed()) return;
+      confirmWin.show();
+      confirmWin.focus();
+      confirmWin.moveTop();
+      log("confirm-shown", { bounds: confirmWin.getBounds() });
+    });
+    confirmWin.on("closed", () => {
+      if (confirmWin === null) return;
+      confirmWin = null;
+      if (confirmWait) answerTrashConfirm(false);
+    });
+    confirmWin.loadFile(path.join(__dirname, "trashConfirm.html"));
+  }
+
   function askTrashConfirm() {
-    if (settings().trashDropConfirmed) return Promise.resolve(true);
+    if (settings().trashDropConfirmed) {
+      log("confirm-skipped", { reason: "already-confirmed" });
+      return Promise.resolve(true);
+    }
     api.setTrashConfirmOpen?.(true);
     notify({ phase: "confirm-trash" });
+    showTrashConfirmWindow();
     return new Promise((resolve) => {
       confirmWait = resolve;
     });
   }
 
   function answerTrashConfirm(accepted) {
+    const yes = Boolean(accepted);
+    log("confirm-answer", { accepted: yes });
     api.setTrashConfirmOpen?.(false);
-    if (accepted) api.saveSettings({ ...settings(), trashDropConfirmed: true });
+    closeConfirmWin();
+    if (yes) api.saveSettings({ ...settings(), trashDropConfirmed: true });
     const resolve = confirmWait;
     confirmWait = null;
-    if (resolve) resolve(Boolean(accepted));
+    if (resolve) resolve(yes);
   }
 
   async function runTrashDrop(paths) {
-    const files = uniqueExistingPaths(paths);
-    if (!files.length) return;
+    const inspected = inspectDropPaths(paths);
+    log("drop-paths-checked", {
+      existing: inspected.existing,
+      missing: inspected.missing,
+    });
+    const files = inspected.existing;
+    if (!files.length) {
+      log("main-drop-rejected", { reason: "no-existing-files", missing: inspected.missing });
+      notify({ phase: "trash-fail", count: 0, failed: inspected.missing.length });
+      await wait(2200);
+      notify({ phase: "idle" });
+      return;
+    }
     api.stopCursorChase();
     const accepted = await askTrashConfirm();
     if (!accepted) {
@@ -142,10 +238,12 @@ function createHelperRuntime(api) {
       notify({ phase: "idle" });
       return;
     }
+    log("carry-start", { count: files.length, paths: files });
     notify({ phase: "carry-file", count: files.length });
     await wait(700);
     const target = showTrashCan();
     await api.walkPetTo(target.x, target.y);
+    log("carry-arrived", { x: target.x, y: target.y });
     if (trashWin && !trashWin.isDestroyed()) trashWin.webContents.send("helper-toss");
     notify({ phase: "toss-file", count: files.length });
     await wait(500);
@@ -154,8 +252,13 @@ function createHelperRuntime(api) {
     for (const filePath of files) {
       try {
         await shell.trashItem(filePath);
-      } catch {
+        log("trash-ok", { path: filePath });
+      } catch (error) {
         failed += 1;
+        log("trash-error", {
+          path: filePath,
+          message: String(error && error.message ? error.message : error),
+        });
       }
     }
     closeTrashCan();
@@ -219,8 +322,19 @@ function createHelperRuntime(api) {
   }
 
   function queueTrashDrop(paths) {
-    if (!settings().helperTrashDrop) return;
-    if (!api.petIsVisible() || api.isCooling()) return;
+    if (!settings().helperTrashDrop) {
+      log("main-drop-rejected", { reason: "helper-disabled", paths });
+      return;
+    }
+    if (!api.petIsVisible()) {
+      log("main-drop-rejected", { reason: "pet-hidden", paths });
+      return;
+    }
+    if (api.isCooling()) {
+      log("main-drop-rejected", { reason: "cooling", paths });
+      return;
+    }
+    log("main-drop-accepted", { paths, queued: helperQueue.length + (helperBusy ? 1 : 0) });
     enqueue(() => runTrashDrop(paths));
   }
 
@@ -237,6 +351,7 @@ function createHelperRuntime(api) {
     if (!api.petIsVisible() || api.isCooling()) return;
     if (shouldThrottle(lastDownloadAt)) return;
     lastDownloadAt = Date.now();
+    log("download-watch-event", { path: filePath, action: "queued" });
     enqueue(() => runDownloadParcel(filePath));
   }
 
@@ -246,6 +361,13 @@ function createHelperRuntime(api) {
     if (recycleCount == null) {
       recycleCount = count;
       return;
+    }
+    if (count !== recycleCount) {
+      log("recycle-watch-event", {
+        previous: recycleCount,
+        count,
+        suppressed: Date.now() < recycleSuppressUntil,
+      });
     }
     if (count > recycleCount && Date.now() >= recycleSuppressUntil) {
       queueRecycleReact();
@@ -260,11 +382,17 @@ function createHelperRuntime(api) {
     if (dir) {
       try {
         recycleWatcher = fs.watch(dir, () => pollRecycle());
-      } catch {
+      } catch (error) {
         recycleWatcher = null;
+        log("recycle-watch-error", { dir, message: String(error && error.message ? error.message : error) });
       }
     }
     recycleTimer = setInterval(pollRecycle, 3000);
+    log("recycle-watch-start", {
+      dir: dir || null,
+      count: recycleCount,
+      watching: Boolean(recycleWatcher),
+    });
   }
 
   function stopRecycleWatch() {
@@ -302,9 +430,11 @@ function createHelperRuntime(api) {
     if (previous && downloadSizeStable(previous.size, size) && Date.now() - previous.at >= DOWNLOAD_STABLE_MS) {
       pendingDownloads.delete(name);
       knownDownloads.add(name);
+      log("download-watch-event", { name, path: filePath, size, action: "ready" });
       queueDownload(filePath);
       return;
     }
+    if (!previous) log("download-watch-event", { name, path: filePath, size, action: "seen" });
     pendingDownloads.set(name, { size, at: Date.now() });
   }
 
@@ -329,16 +459,23 @@ function createHelperRuntime(api) {
     let dir = "";
     try {
       dir = app.getPath("downloads");
-    } catch {
+    } catch (error) {
+      log("download-watch-error", { message: String(error && error.message ? error.message : error) });
       return;
     }
     knownDownloads = snapshotDownloads(dir);
     try {
       downloadWatcher = fs.watch(dir, () => pollDownloads());
-    } catch {
+    } catch (error) {
       downloadWatcher = null;
+      log("download-watch-error", { dir, message: String(error && error.message ? error.message : error) });
     }
     downloadPoll = setInterval(pollDownloads, 2500);
+    log("download-watch-start", {
+      dir,
+      known: knownDownloads.size,
+      watching: Boolean(downloadWatcher),
+    });
   }
 
   function stopDownloadWatch() {
@@ -355,14 +492,20 @@ function createHelperRuntime(api) {
   function start() {
     startRecycleWatch();
     startDownloadWatch();
+    if (!drainRetry) drainRetry = setInterval(() => drain(), 400);
   }
 
   function stop() {
     stopRecycleWatch();
     stopDownloadWatch();
     closeTrashCan();
+    closeConfirmWin();
     helperQueue = [];
     helperBusy = false;
+    if (drainRetry) {
+      clearInterval(drainRetry);
+      drainRetry = null;
+    }
   }
 
   async function runDemo(kind) {

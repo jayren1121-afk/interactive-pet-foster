@@ -11,6 +11,8 @@ const {
   trashCornerPoint,
   countDirEntries,
   uniqueExistingPaths,
+  inspectDropPaths,
+  confirmWindowBounds,
   petDropHitRect,
   pointInDropHit,
   normalizeDropPaths,
@@ -52,6 +54,24 @@ assert.strictEqual(countDirEntries(path.join(dir, "missing")), null);
 
 const keep = path.join(dir, "one.txt");
 assert.deepStrictEqual(uniqueExistingPaths([keep, keep, path.join(dir, "gone.txt"), ""]), [keep]);
+const cjk = path.join(dir, "桌面照片.png");
+fs.writeFileSync(cjk, "png");
+assert.deepStrictEqual(uniqueExistingPaths([cjk]), [cjk]);
+assert.deepStrictEqual(inspectDropPaths([cjk, path.join(dir, "missing-桌面.png")]).existing, [cjk]);
+assert.strictEqual(inspectDropPaths([path.join(dir, "missing-桌面.png")]).missing.length, 1);
+const confirm = confirmWindowBounds(
+  { x: 100, y: 200, width: 380, height: 460 },
+  { x: 0, y: 0, width: 1536, height: 864 },
+);
+assert.strictEqual(confirm.width, 240);
+assert.strictEqual(confirm.height, 118);
+assert.ok(confirm.x >= 100 + 380);
+assert.ok(confirm.y >= 0);
+const leftConfirm = confirmWindowBounds(
+  { x: 1300, y: 200, width: 380, height: 460 },
+  { x: 0, y: 0, width: 1536, height: 864 },
+);
+assert.ok(leftConfirm.x + leftConfirm.width <= 1300);
 assert.deepStrictEqual(normalizeDropPaths([" C:\\\\a.png ", "", null, "C:\\\\b.png"]), ["C:\\\\a.png", "C:\\\\b.png"]);
 
 const petBounds = { x: 100, y: 200, width: 380, height: 460 };

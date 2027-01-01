@@ -18,15 +18,6 @@ try {
   });
 }
 
-function pickDropEffect(effectAllowed) {
-  const allowed = String(effectAllowed || "all").trim().toLowerCase();
-  if (allowed === "none") return "none";
-  if (!allowed || allowed === "all" || allowed === "uninitialized" || allowed.includes("copy")) return "copy";
-  if (allowed.includes("move")) return "move";
-  if (allowed.includes("link")) return "link";
-  return "copy";
-}
-
 const desktopApi = {
   isDesktop: true,
   movePetWindow: (x, y, facing) => ipcRenderer.invoke("pet-move", { x, y, facing }),
@@ -49,6 +40,7 @@ const desktopApi = {
   getDesktopClock: (sessions) => ipcRenderer.invoke("desktop-clock", sessions),
   saveDesktopClock: (clock) => ipcRenderer.invoke("save-desktop-clock", clock),
   setPetBusy: (busy) => ipcRenderer.send("pet-busy", Boolean(busy)),
+  setHelperHold: (hold) => ipcRenderer.send("helper-hold", Boolean(hold)),
   setPetPersonality: (payload) => ipcRenderer.send("pet-personality", payload || {}),
   onDesktopPet: (callback) => {
     const listener = (_event, payload) => callback(payload);
@@ -119,88 +111,19 @@ const desktopApi = {
   },
 };
 
-function pathForDroppedFile(file) {
-  try {
-    if (webUtils && typeof webUtils.getPathForFile === "function") {
-      const next = webUtils.getPathForFile(file);
-      if (next) return next;
-    }
-  } catch {
-    // Fall through to the legacy File.path value if it exists.
-  }
-  return file?.path || "";
-}
-
-function pathsFromDrop(dataTransfer) {
-  const paths = [];
-  const files = dataTransfer?.files;
-  if (!files) return paths;
-  for (const file of Array.from(files)) {
-    const next = pathForDroppedFile(file);
-    if (next) paths.push(next);
-  }
-  return paths;
-}
-
-function describeDrag(event) {
-  const transfer = event.dataTransfer;
-  return {
-    types: transfer ? Array.from(transfer.types || []) : [],
-    effectAllowed: transfer?.effectAllowed || "",
-    dropEffect: transfer?.dropEffect || "",
-    filesLength: transfer?.files ? transfer.files.length : 0,
-  };
-}
-
-let lastPetDragOverLog = 0;
-
-function installPetDropHandlers() {
-  const allowDrop = (event) => {
+function installPetDropGuard() {
+  const blockDrop = (event) => {
     event.preventDefault();
     event.stopPropagation();
-    if (event.dataTransfer) event.dataTransfer.dropEffect = pickDropEffect(event.dataTransfer.effectAllowed);
-  };
-  const onEnter = (event) => {
-    allowDrop(event);
-    ipcRenderer.send("desktop-file-hover", true);
-    ipcRenderer.send("desktop-drop-debug", { source: "petWin", event: "dragenter", ...describeDrag(event) });
-  };
-  const onOver = (event) => {
-    allowDrop(event);
-    const now = Date.now();
-    if (now - lastPetDragOverLog >= 250) {
-      lastPetDragOverLog = now;
-      ipcRenderer.send("desktop-drop-debug", { source: "petWin", event: "dragover", ...describeDrag(event) });
-    }
-  };
-  const onLeave = (event) => {
-    if (event.relatedTarget) return;
-    ipcRenderer.send("desktop-file-hover", false);
-    ipcRenderer.send("desktop-drop-debug", { source: "petWin", event: "dragleave", ...describeDrag(event) });
-  };
-  const onDrop = (event) => {
-    event.preventDefault();
-    event.stopPropagation();
-    ipcRenderer.send("desktop-file-hover", false);
-    const paths = pathsFromDrop(event.dataTransfer);
-    ipcRenderer.send("desktop-drop-debug", {
-      source: "petWin",
-      event: "drop",
-      ...describeDrag(event),
-      paths,
-      webUtilsError,
-    });
-    if (paths.length) ipcRenderer.send("desktop-file-drop", paths);
   };
   for (const target of [window, document]) {
-    target.addEventListener("dragenter", onEnter, true);
-    target.addEventListener("dragover", onOver, true);
-    target.addEventListener("dragleave", onLeave, true);
-    target.addEventListener("drop", onDrop, true);
+    target.addEventListener("dragenter", blockDrop, true);
+    target.addEventListener("dragover", blockDrop, true);
+    target.addEventListener("drop", blockDrop, true);
   }
 }
 
-installPetDropHandlers();
+installPetDropGuard();
 
 contextBridge.exposeInMainWorld("fureverDesktop", desktopApi);
 contextBridge.exposeInMainWorld("desktopPet", desktopApi);
