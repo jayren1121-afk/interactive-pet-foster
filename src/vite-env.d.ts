@@ -99,6 +99,8 @@ interface FureverDesktop {
     count?: number;
     failed?: number;
   }) => void) => () => void;
+  onDesktopFileHover: (callback: (over: boolean) => void) => () => void;
+  onDesktopPetClick: (callback: () => void) => () => void;
 }
 
 interface Window {

@@ -28,6 +28,7 @@ function createHelperRuntime(api) {
   let knownDownloads = new Set();
   let pendingDownloads = new Map();
   let parcelPath = null;
+  let parcelClickable = false;
   let confirmWait = null;
 
   function settings() {
@@ -115,6 +116,7 @@ function createHelperRuntime(api) {
 
   function askTrashConfirm() {
     if (settings().trashDropConfirmed) return Promise.resolve(true);
+    api.setTrashConfirmOpen?.(true);
     notify({ phase: "confirm-trash" });
     return new Promise((resolve) => {
       confirmWait = resolve;
@@ -122,6 +124,7 @@ function createHelperRuntime(api) {
   }
 
   function answerTrashConfirm(accepted) {
+    api.setTrashConfirmOpen?.(false);
     if (accepted) api.saveSettings({ ...settings(), trashDropConfirmed: true });
     const resolve = confirmWait;
     confirmWait = null;
@@ -179,6 +182,7 @@ function createHelperRuntime(api) {
   async function runDownloadParcel(filePath) {
     api.stopCursorChase();
     parcelPath = filePath;
+    parcelClickable = false;
     notify({ phase: "carry-parcel" });
     await wait(500);
     const work = api.displayWorkArea();
@@ -192,10 +196,12 @@ function createHelperRuntime(api) {
       ? cursor
       : { x: roam.rect.x + roam.rect.width / 2, y: roam.rect.y + roam.rect.height / 2 };
     await api.walkPetTo(target.x, target.y);
+    parcelClickable = true;
     notify({ phase: "parcel-ready" });
     await wait(12000);
     if (parcelPath === filePath) {
       parcelPath = null;
+      parcelClickable = false;
       notify({ phase: "idle" });
     }
   }
@@ -208,6 +214,7 @@ function createHelperRuntime(api) {
       // Leave the parcel visible if the folder cannot be opened.
     }
     parcelPath = null;
+    parcelClickable = false;
     notify({ phase: "idle" });
   }
 
@@ -373,6 +380,7 @@ function createHelperRuntime(api) {
 
   return {
     isBusy: () => helperBusy || helperQueue.length > 0 || Boolean(confirmWait),
+    isParcelReady: () => parcelClickable,
     drain,
     start,
     stop,

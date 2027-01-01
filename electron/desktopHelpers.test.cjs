@@ -11,6 +11,10 @@ const {
   trashCornerPoint,
   countDirEntries,
   uniqueExistingPaths,
+  petDropHitRect,
+  pointInDropHit,
+  normalizeDropPaths,
+  DROP_PAD_PX,
 } = require("./desktopHelpers.cjs");
 
 assert.strictEqual(isPartialDownload("photo.crdownload"), true);
@@ -45,5 +49,18 @@ assert.strictEqual(countDirEntries(path.join(dir, "missing")), null);
 
 const keep = path.join(dir, "one.txt");
 assert.deepStrictEqual(uniqueExistingPaths([keep, keep, path.join(dir, "gone.txt"), ""]), [keep]);
+assert.deepStrictEqual(normalizeDropPaths([" C:\\\\a.png ", "", null, "C:\\\\b.png"]), ["C:\\\\a.png", "C:\\\\b.png"]);
+
+const petBounds = { x: 100, y: 200, width: 380, height: 460 };
+const hit = petDropHitRect(petBounds);
+assert.strictEqual(DROP_PAD_PX, 20);
+assert.strictEqual(hit.width, 172);
+assert.strictEqual(hit.height, 172);
+assert.strictEqual(hit.x, 100 + 190 - 86);
+assert.strictEqual(hit.y, 200 + 460 - 36 + 20 - 172);
+assert.strictEqual(pointInDropHit(100 + 190, 200 + 460 - 36 - 54, petBounds), true);
+assert.strictEqual(pointInDropHit(hit.x + 2, hit.y + 2, petBounds), true);
+assert.strictEqual(pointInDropHit(hit.x - 1, hit.y + 10, petBounds), false);
+assert.strictEqual(pointInDropHit(100 + 10, 200 + 10, petBounds), false);
 
 console.log("desktop helper filter, throttle, and count checks passed");

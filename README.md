@@ -21,7 +21,7 @@ If a desktop farewell is declined or closed, the pet says goodbye and the deskto
 
 The Windows desktop pet can help with a few local file chores. Everything stays on the computer. The tray **Desktop Helpers** menu can turn each helper on or off, and all three start on.
 
-- **Dropped files:** Drag a file or folder from Explorer or the desktop onto the pet. The first time, the pet asks **Send to Recycle Bin?** After you choose Yes, the pet carries the item to a small trash can, tosses it in, and sends it to the Recycle Bin so it can still be restored. Several files go in one trip. If the Recycle Bin move fails, the pet says so and leaves the file where it was.
+- **Dropped files:** Drag a file or folder from Explorer or the desktop onto the pet. The pet looks up and asks **Drop it here?** while the file is over it. The first time, the pet asks **Send to Recycle Bin?** After you choose Yes, the pet carries the item to a small trash can, tosses it in, and sends it to the Recycle Bin so it can still be restored. Several files go in one trip. If the Recycle Bin move fails, the pet says so and leaves the file where it was.
 - **Recycle Bin tidy-up:** When you send items to the Recycle Bin yourself, the pet notices the new count, runs to the trash can, and cheers. It never reads file names or contents.
 - **New downloads:** When a finished file appears in Downloads, the pet carries a small parcel and announces the arrival. Click the parcel to open Downloads with that file selected. Temporary download files are ignored.
 

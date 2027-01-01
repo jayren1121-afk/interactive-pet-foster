@@ -293,6 +293,7 @@ const en = {
   roamRight: "Right Half",
   roamCustom: "Custom Area",
   deskCursorHeart: "I saw you! ♥",
+  deskDropCue: "Drop it here?",
   deskTrashAsk: "Send to Recycle Bin?",
   deskTrashYes: "Yes",
   deskTrashNo: "No",

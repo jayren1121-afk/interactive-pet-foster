@@ -4,6 +4,9 @@ const { execFileSync } = require("child_process");
 
 const HELPER_THROTTLE_MS = 30000;
 const DOWNLOAD_STABLE_MS = 800;
+const DROP_PAD_PX = 20;
+const DROP_SPRITE_PX = 132;
+const DROP_BOTTOM_INSET_PX = 36;
 const PARTIAL_DOWNLOAD_EXTS = [".crdownload", ".part", ".tmp", ".opdownload", ".partial", ".download"];
 
 function isPartialDownload(fileName) {
@@ -80,6 +83,36 @@ function recycleItemCount(dirPath = recycleBinDir()) {
   return countDirEntries(dirPath);
 }
 
+function petDropHitRect(bounds, spriteSize = DROP_SPRITE_PX, pad = DROP_PAD_PX) {
+  const winX = Number(bounds?.x) || 0;
+  const winY = Number(bounds?.y) || 0;
+  const winW = Number(bounds?.width) || 380;
+  const winH = Number(bounds?.height) || 460;
+  const size = Math.max(72, Number(spriteSize) || DROP_SPRITE_PX);
+  const padPx = Math.max(0, Number(pad) || 0);
+  const width = Math.round(size + padPx * 2);
+  const height = Math.round(size + padPx * 2);
+  const centerX = winX + winW / 2;
+  const spriteBottom = winY + winH - DROP_BOTTOM_INSET_PX;
+  return {
+    x: Math.round(centerX - width / 2),
+    y: Math.round(spriteBottom + padPx - height),
+    width,
+    height,
+  };
+}
+
+function pointInDropHit(x, y, bounds, spriteSize, pad) {
+  const rect = petDropHitRect(bounds, spriteSize, pad);
+  return x >= rect.x && x <= rect.x + rect.width && y >= rect.y && y <= rect.y + rect.height;
+}
+
+function normalizeDropPaths(paths) {
+  return (Array.isArray(paths) ? paths : [])
+    .map((item) => String(item || "").trim())
+    .filter(Boolean);
+}
+
 function uniqueExistingPaths(paths) {
   const seen = new Set();
   const next = [];
@@ -109,4 +142,9 @@ module.exports = {
   recycleBinDir,
   recycleItemCount,
   uniqueExistingPaths,
+  DROP_PAD_PX,
+  DROP_SPRITE_PX,
+  petDropHitRect,
+  pointInDropHit,
+  normalizeDropPaths,
 };

@@ -159,6 +159,7 @@ export default function WidgetApp() {
   const [helperCarry, setHelperCarry] = useState<"file" | "parcel" | null>(null);
   const [helperConfirm, setHelperConfirm] = useState(false);
   const [helperHop, setHelperHop] = useState(false);
+  const [fileDragOver, setFileDragOver] = useState(false);
   const [parcelReady, setParcelReady] = useState(false);
   const drag = useRef<{
     startX: number;
@@ -175,6 +176,7 @@ export default function WidgetApp() {
   const chaseBusyRef = useRef(false);
   const motionBusyRef = useRef(false);
   const leavingRef = useRef(false);
+  const petClickRef = useRef<() => void>(() => undefined);
   const sessionRef = useRef(session);
   const clockRef = useRef(clock);
   mindRef.current = mind;
@@ -244,6 +246,10 @@ export default function WidgetApp() {
   }, [actionOpen, namingOpen, day5Open, leaving, bubble, pointerBusy, helperConfirm]);
 
   useEffect(() => {
+    if (helperConfirm || fileDragOver) window.desktopPet?.setIgnoreMouse?.(false);
+  }, [helperConfirm, fileDragOver]);
+
+  useEffect(() => {
     const stopSummon = window.desktopPet?.onDesktopPet?.((payload) => {
       if (!payload?.petId) return;
       setSummon(payload);
@@ -300,12 +306,20 @@ export default function WidgetApp() {
         facing: payload.facing === -1 ? -1 : 1,
       }));
     });
+    const stopHover = window.desktopPet?.onDesktopFileHover?.((over) => {
+      setFileDragOver(Boolean(over));
+    });
+    const stopClick = window.desktopPet?.onDesktopPetClick?.(() => {
+      petClickRef.current();
+    });
     const stopHelper = window.desktopPet?.onDesktopHelper?.((payload) => {
       const phase = payload?.phase;
       if (phase === "confirm-trash") {
         setHelperConfirm(true);
+        setFileDragOver(false);
         setActionOpen(false);
         setBubble(null);
+        window.desktopPet?.setIgnoreMouse?.(false);
         return;
       }
       if (phase === "carry-file" || phase === "toss-file") {
@@ -409,6 +423,8 @@ export default function WidgetApp() {
       stopSettings?.();
       stopMotion?.();
       stopHelper?.();
+      stopHover?.();
+      stopClick?.();
     };
   }, [session, pet, customName]);
 
@@ -587,6 +603,7 @@ export default function WidgetApp() {
     setActionOpen((open) => !open);
     setNamingOpen(false);
   }
+  petClickRef.current = onPetClick;
 
   function giveCan() {
     if (!pet || !session) return;
@@ -674,26 +691,27 @@ export default function WidgetApp() {
       onDragEnter={(event) => {
         event.preventDefault();
         window.desktopPet?.setIgnoreMouse?.(false);
+        setFileDragOver(true);
       }}
       onDragOver={(event) => {
         event.preventDefault();
         if (event.dataTransfer) event.dataTransfer.dropEffect = "move";
         window.desktopPet?.setIgnoreMouse?.(false);
       }}
+      onDragLeave={(event) => {
+        if (event.currentTarget.contains(event.relatedTarget as Node | null)) return;
+        setFileDragOver(false);
+      }}
       onDrop={(event) => {
         event.preventDefault();
-        const files = Array.from(event.dataTransfer?.files ?? []);
-        const paths = files
-          .map((file) => window.desktopPet?.pathForFile?.(file) || "")
-          .filter(Boolean);
-        if (paths.length) window.desktopPet?.dropFiles?.(paths);
+        setFileDragOver(false);
       }}
       onContextMenu={(event) => {
         event.preventDefault();
         window.desktopPet?.showPetMenu();
       }}
     >
-      {(namingOpen || bubble || showDay5 || helperConfirm) && (
+      {(namingOpen || bubble || showDay5 || helperConfirm || fileDragOver) && (
         <div className="desktop-speech" data-testid="desktop-speech">
           {namingOpen ? (
             <>
@@ -746,6 +764,8 @@ export default function WidgetApp() {
                 </button>
               </div>
             </>
+          ) : fileDragOver && !showDay5 ? (
+            <p data-testid="desktop-drop-cue">{t("deskDropCue")}</p>
           ) : showDay5 ? (
             <>
               <p data-testid="desktop-day5-ask">{day5Line}</p>
@@ -808,7 +828,7 @@ export default function WidgetApp() {
       )}
 
       <div
-        className={`desktop-pet-hit${helperHop ? " hop" : ""}`}
+        className={`desktop-pet-hit${helperHop ? " hop" : ""}${fileDragOver ? " drop-ready" : ""}`}
         data-testid="desktop-pet-body"
         onPointerDown={(event) => {
           if (event.button !== 0) return;
@@ -855,6 +875,12 @@ export default function WidgetApp() {
         }}
       >
         <span className="desktop-pet-shadow" />
+        {fileDragOver && (
+          <span className="desktop-drop-paws" data-testid="desktop-drop-paws" aria-hidden="true">
+            <span />
+            <span />
+          </span>
+        )}
         {prop === "ball" && <GroundBall x={62} y={18} bouncing />}
         {prop === "can" && <GroundCan x={62} y={18} bouncing />}
         <PixelPet

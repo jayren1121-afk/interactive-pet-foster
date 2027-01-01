@@ -500,6 +500,30 @@ table.weights td, table.weights th { border-bottom: 1px solid var(--line); paddi
 .desktop-pet-hit.hop .pixel-pet {
   animation: desktop-helper-hop 0.45s ease;
 }
+.desktop-pet-hit.drop-ready .pixel-pet {
+  transform: translateY(-8px);
+}
+.desktop-drop-paws {
+  position: absolute;
+  left: 50%;
+  bottom: 28px;
+  width: 92px;
+  height: 22px;
+  transform: translateX(-50%);
+  pointer-events: none;
+  z-index: 7;
+}
+.desktop-drop-paws span {
+  position: absolute;
+  bottom: 0;
+  width: 18px;
+  height: 14px;
+  background: #f4d2a8;
+  border: 2px solid #3c3028;
+  border-radius: 8px 8px 6px 6px;
+}
+.desktop-drop-paws span:first-child { left: 8px; }
+.desktop-drop-paws span:last-child { right: 8px; }
 @keyframes desktop-helper-hop {
   0%, 100% { transform: translateY(0); }
   40% { transform: translateY(-14px); }
