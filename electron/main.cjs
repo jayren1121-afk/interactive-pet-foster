@@ -869,6 +869,7 @@ function createPetWindow() {
     resizable: false,
     hasShadow: false,
     thickFrame: false,
+    roundedCorners: false,
     backgroundColor: "#00000000",
     webPreferences: {
       preload: path.join(__dirname, "preload.cjs"),
@@ -1022,9 +1023,10 @@ function createDropTarget() {
     movable: false,
     hasShadow: false,
     thickFrame: false,
+    roundedCorners: false,
     focusable: false,
     fullscreenable: false,
-    backgroundColor: "#0Affffff",
+    backgroundColor: "#01000000",
     webPreferences: {
       preload: path.join(__dirname, "dropTargetPreload.cjs"),
       contextIsolation: true,
@@ -1035,7 +1037,8 @@ function createDropTarget() {
   dropWin.setAlwaysOnTop(true, "screen-saver");
   dropWin.setVisibleOnAllWorkspaces(true, { visibleOnFullScreen: true });
   dropWin.setIgnoreMouseEvents(false);
-  dropWin.setBackgroundColor("#0Affffff");
+  dropWin.setBackgroundColor("#01000000");
+  dropWin.setHasShadow(false);
   dropWin.webContents.on("will-navigate", (event) => event.preventDefault());
   dropWin.webContents.on("preload-error", (_event, preloadPath, error) => {
     logDrop("dropWin-preload-error", { preloadPath, error: String(error) });
@@ -1048,7 +1051,7 @@ function createDropTarget() {
     logDrop("dropWin-loaded", { bounds: dropWin && !dropWin.isDestroyed() ? dropWin.getBounds() : null });
     syncDropTarget();
   });
-  logDrop("dropWin-create", { backgroundColor: "#0Affffff", sandbox: false });
+  logDrop("dropWin-create", { backgroundColor: "#01000000", sandbox: false, hasShadow: false });
   dropWin.loadFile(path.join(__dirname, "dropTarget.html"));
   dropWin.on("closed", () => {
     dropReady = false;

@@ -103,4 +103,14 @@ assert.strictEqual(cursorHitsDropRect({ x: hitCx * 1.25, y: hitCy * 1.25 }, hit,
 assert.strictEqual(cursorHitsDropRect({ x: hit.x + hit.width + 20, y: hit.y + hit.height + 20 }, hit, 1.25), true);
 assert.strictEqual(cursorHitsDropRect({ x: 10, y: 10 }, hit, 1.25), false);
 
+const dropHtml = fs.readFileSync(path.join(__dirname, "dropTarget.html"), "utf8");
+assert.ok(dropHtml.includes("rgba(0, 0, 0, 0.004)"));
+assert.ok(!dropHtml.includes("rgba(255, 255, 255, 0.04)"));
+assert.ok(!dropHtml.includes("cursor: grab"));
+assert.ok(!dropHtml.includes("cursor: copy"));
+const mainSrc = fs.readFileSync(path.join(__dirname, "main.cjs"), "utf8");
+assert.ok(mainSrc.includes('backgroundColor: "#01000000"'));
+assert.ok(!mainSrc.includes("#0Affffff"));
+assert.ok(mainSrc.includes("roundedCorners: false"));
+
 console.log("desktop helper filter, throttle, and count checks passed");

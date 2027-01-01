@@ -123,7 +123,10 @@ function createHelperRuntime(api) {
       skipTaskbar: true,
       resizable: false,
       movable: false,
+      show: false,
       hasShadow: false,
+      thickFrame: false,
+      roundedCorners: false,
       focusable: false,
       fullscreenable: false,
       backgroundColor: "#00000000",
@@ -135,8 +138,11 @@ function createHelperRuntime(api) {
     });
     trashWin.setAlwaysOnTop(true, "screen-saver");
     trashWin.setIgnoreMouseEvents(true, { forward: true });
+    trashWin.setHasShadow(false);
+    trashWin.webContents.once("did-finish-load", () => {
+      if (trashWin && !trashWin.isDestroyed()) trashWin.showInactive();
+    });
     trashWin.loadFile(path.join(__dirname, "helperOverlay.html"));
-    trashWin.showInactive();
     return { x: x + width / 2, y: y + height / 2 };
   }
 
@@ -160,7 +166,9 @@ function createHelperRuntime(api) {
       movable: false,
       minimizable: false,
       maximizable: false,
-      hasShadow: true,
+      hasShadow: false,
+      thickFrame: false,
+      roundedCorners: false,
       focusable: true,
       fullscreenable: false,
       backgroundColor: "#00000000",
@@ -173,6 +181,7 @@ function createHelperRuntime(api) {
     });
     confirmWin.setAlwaysOnTop(true, "screen-saver");
     confirmWin.setVisibleOnAllWorkspaces(true, { visibleOnFullScreen: true });
+    confirmWin.setHasShadow(false);
     confirmWin.webContents.on("did-fail-load", (_event, code, desc) => {
       log("confirm-load-error", { code, desc });
       if (confirmWait) answerTrashConfirm(false);

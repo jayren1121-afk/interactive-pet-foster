@@ -9,11 +9,18 @@
         width: 100%;
         height: 100%;
         overflow: hidden;
-        background: rgba(255, 255, 255, 0.04);
+        background: rgba(0, 0, 0, 0.004);
         user-select: none;
-        cursor: grab;
+        cursor: default;
+        outline: none;
+        border: 0;
+        box-shadow: none;
       }
-      body.drop-ready { cursor: copy; }
+      html:focus,
+      body:focus,
+      *:focus {
+        outline: none;
+      }
     </style>
   </head>
   <body>
@@ -27,17 +34,10 @@
             : (allowed.includes("move") ? "move" : "copy");
         }
       };
-      window.addEventListener("dragenter", (event) => {
-        allow(event);
-        document.body.classList.add("drop-ready");
-      }, true);
+      window.addEventListener("dragenter", allow, true);
       window.addEventListener("dragover", allow, true);
-      window.addEventListener("dragleave", (event) => {
-        if (!event.relatedTarget) document.body.classList.remove("drop-ready");
-      }, true);
       window.addEventListener("drop", (event) => {
         event.preventDefault();
-        document.body.classList.remove("drop-ready");
       }, true);
     </script>
   </body>
