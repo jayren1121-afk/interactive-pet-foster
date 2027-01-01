@@ -9,7 +9,7 @@
         width: 100%;
         height: 100%;
         overflow: hidden;
-        background: rgba(255, 255, 255, 0.01);
+        background: rgba(255, 255, 255, 0.04);
         user-select: none;
         cursor: grab;
       }
@@ -18,11 +18,27 @@
   </head>
   <body>
     <script>
-      window.addEventListener("dragenter", () => document.body.classList.add("drop-ready"));
+      const allow = (event) => {
+        event.preventDefault();
+        if (event.dataTransfer) {
+          const allowed = String(event.dataTransfer.effectAllowed || "all").toLowerCase();
+          event.dataTransfer.dropEffect = allowed.includes("copy") || allowed === "all" || allowed === "uninitialized"
+            ? "copy"
+            : (allowed.includes("move") ? "move" : "copy");
+        }
+      };
+      window.addEventListener("dragenter", (event) => {
+        allow(event);
+        document.body.classList.add("drop-ready");
+      }, true);
+      window.addEventListener("dragover", allow, true);
       window.addEventListener("dragleave", (event) => {
         if (!event.relatedTarget) document.body.classList.remove("drop-ready");
-      });
-      window.addEventListener("drop", () => document.body.classList.remove("drop-ready"));
+      }, true);
+      window.addEventListener("drop", (event) => {
+        event.preventDefault();
+        document.body.classList.remove("drop-ready");
+      }, true);
     </script>
   </body>
 </html>

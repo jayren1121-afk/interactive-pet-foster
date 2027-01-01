@@ -43,7 +43,8 @@ const {
   pointInRect,
 } = require("./followCursor.cjs");
 const { createHelperRuntime } = require("./desktopHelperRuntime.cjs");
-const { petDropHitRect, pointInDropHit, normalizeDropPaths } = require("./desktopHelpers.cjs");
+const { petDropHitRect, normalizeDropPaths, cursorHitsDropRect, scaleRect } = require("./desktopHelpers.cjs");
+const { dropDebugFile, appendDropDebug } = require("./dropDebug.cjs");
 
 const isDev = !app.isPackaged;
 const WEB_COURTYARD_URL = process.env.WEB_COURTYARD_URL || "https://furever-yard-9x4k2m.pages.dev";
@@ -75,6 +76,9 @@ let trashConfirmOpen = false;
 let dropPointer = null;
 let lastFileDropAt = 0;
 let lastFileDropKey = "";
+let dropReady = false;
+let lastDropBoundsKey = "";
+let lastDropBoundsLogAt = 0;
 
 const gotLock = app.requestSingleInstanceLock();
 if (!gotLock) {
@@ -911,6 +915,50 @@ function closeDropTarget() {
   if (win && !win.isDestroyed()) win.close();
 }
 
+function dropLogPath() {
+  return dropDebugFile(app.getPath("appData"), app.getPath("userData"));
+}
+
+function logDrop(event, payload) {
+  appendDropDebug(dropLogPath(), event, payload);
+}
+
+function physicalRect(rect) {
+  try {
+    if (typeof screen.dipToScreenRect === "function") return screen.dipToScreenRect(null, rect);
+  } catch {
+    // Fall back to scaleFactor conversion.
+  }
+  const display = screen.getDisplayMatching(rect);
+  return scaleRect(rect, display?.scaleFactor || 1);
+}
+
+function logDropBounds(reason) {
+  if (!petWin || petWin.isDestroyed() || !dropWin || dropWin.isDestroyed()) return;
+  const petDip = petWin.getBounds();
+  const dropDip = dropWin.getBounds();
+  const spriteDip = petDropHitRect(petDip);
+  const key = `${dropDip.x},${dropDip.y},${dropDip.width},${dropDip.height},${dropWin.isVisible()}`;
+  const now = Date.now();
+  if (now - lastDropBoundsLogAt < 500) return;
+  if (key === lastDropBoundsKey && now - lastDropBoundsLogAt < 2000) return;
+  lastDropBoundsKey = key;
+  lastDropBoundsLogAt = now;
+  const display = screen.getDisplayMatching(petDip);
+  logDrop("dropWin-bounds", {
+    reason,
+    visible: dropWin.isVisible(),
+    ready: dropReady,
+    scaleFactor: display?.scaleFactor || 1,
+    petDip,
+    dropDip,
+    spriteDip,
+    petPhysical: physicalRect(petDip),
+    dropPhysical: physicalRect(dropDip),
+    spritePhysical: physicalRect(spriteDip),
+  });
+}
+
 function syncDropTarget() {
   if (!dropWin || dropWin.isDestroyed() || !petWin || petWin.isDestroyed() || !petWin.isVisible()) {
     if (dropWin && !dropWin.isDestroyed() && dropWin.isVisible()) dropWin.hide();
@@ -920,24 +968,30 @@ function syncDropTarget() {
   dropWin.setBounds(rect);
   if (helperRuntime?.isParcelReady?.()) dropWin.setIgnoreMouseEvents(true, { forward: true });
   else dropWin.setIgnoreMouseEvents(false);
-  if (!dropWin.isVisible()) dropWin.showInactive();
-  dropWin.moveTop();
+  if (dropReady && !dropWin.isVisible()) dropWin.showInactive();
+  if (dropReady) dropWin.moveTop();
+  logDropBounds("sync");
 }
 
 function tickDropTarget() {
   syncDropTarget();
   if (!petWin || petWin.isDestroyed() || !petWin.isVisible()) return;
   const cursor = screen.getCursorScreenPoint();
-  if (pointInDropHit(cursor.x, cursor.y, petWin.getBounds()) || petMustCatchMouse()) {
+  const petDip = petWin.getBounds();
+  const dropRect = petDropHitRect(petDip);
+  const display = screen.getDisplayMatching(petDip);
+  if (cursorHitsDropRect(cursor, dropRect, display?.scaleFactor || 1) || petMustCatchMouse()) {
     applyPetIgnoreMouse(false);
   }
 }
 
 function createDropTarget() {
   if (dropWin && !dropWin.isDestroyed()) return dropWin;
+  dropReady = false;
   dropWin = new BrowserWindow({
-    width: 172,
-    height: 172,
+    width: 180,
+    height: 180,
+    show: false,
     transparent: true,
     frame: false,
     alwaysOnTop: true,
@@ -948,19 +1002,34 @@ function createDropTarget() {
     thickFrame: false,
     focusable: false,
     fullscreenable: false,
-    backgroundColor: "#03ffffff",
+    backgroundColor: "#0Affffff",
     webPreferences: {
       preload: path.join(__dirname, "dropTargetPreload.cjs"),
       contextIsolation: true,
       nodeIntegration: false,
+      sandbox: false,
     },
   });
   dropWin.setAlwaysOnTop(true, "screen-saver");
   dropWin.setVisibleOnAllWorkspaces(true, { visibleOnFullScreen: true });
   dropWin.setIgnoreMouseEvents(false);
+  dropWin.setBackgroundColor("#0Affffff");
   dropWin.webContents.on("will-navigate", (event) => event.preventDefault());
+  dropWin.webContents.on("preload-error", (_event, preloadPath, error) => {
+    logDrop("dropWin-preload-error", { preloadPath, error: String(error) });
+  });
+  dropWin.webContents.on("did-fail-load", (_event, code, desc) => {
+    logDrop("dropWin-fail-load", { code, desc });
+  });
+  dropWin.webContents.on("did-finish-load", () => {
+    dropReady = true;
+    logDrop("dropWin-loaded", { bounds: dropWin && !dropWin.isDestroyed() ? dropWin.getBounds() : null });
+    syncDropTarget();
+  });
+  logDrop("dropWin-create", { backgroundColor: "#0Affffff", sandbox: false });
   dropWin.loadFile(path.join(__dirname, "dropTarget.html"));
   dropWin.on("closed", () => {
+    dropReady = false;
     if (dropWin === null) return;
     dropWin = null;
   });
@@ -982,6 +1051,28 @@ function stopDropTarget() {
   dropHovering = false;
   notifyPet("desktop-file-hover", false);
   if (dropWin && !dropWin.isDestroyed()) dropWin.hide();
+}
+
+function registerDropIpc() {
+  if (registerDropIpc.done) return;
+  registerDropIpc.done = true;
+  ipcMain.on("desktop-drop-debug", (_e, payload) => {
+    logDrop(payload?.event || "renderer", payload || {});
+  });
+  ipcMain.on("desktop-file-drop", (_e, paths) => {
+    dropHovering = false;
+    notifyPet("desktop-file-hover", false);
+    logDrop("main-file-drop", { paths: normalizeDropPaths(paths) });
+    queueDroppedFiles(paths);
+  });
+  ipcMain.on("desktop-file-hover", (_e, over) => {
+    dropHovering = Boolean(over) && Boolean(desktopSettings.helperTrashDrop);
+    notifyPet("desktop-file-hover", dropHovering);
+    if (dropHovering) applyPetIgnoreMouse(false);
+  });
+  ipcMain.on("desktop-drop-pointer", (_e, payload) => {
+    handleDropPointer(payload);
+  });
 }
 
 function queueDroppedFiles(paths) {
@@ -1157,6 +1248,7 @@ if (gotLock) {
     registerProtocol();
     buildTray();
     startHelperRuntime();
+    registerDropIpc();
 
     screen.on("display-metrics-changed", () => {
       cancelTargetPlacement();
@@ -1224,19 +1316,6 @@ if (gotLock) {
       petBusy = Boolean(busy);
       if (petBusy) stopCursorChase(true);
       else helperRuntime?.drain();
-    });
-    ipcMain.on("desktop-file-drop", (_e, paths) => {
-      dropHovering = false;
-      notifyPet("desktop-file-hover", false);
-      queueDroppedFiles(paths);
-    });
-    ipcMain.on("desktop-file-hover", (_e, over) => {
-      dropHovering = Boolean(over) && Boolean(desktopSettings.helperTrashDrop);
-      notifyPet("desktop-file-hover", dropHovering);
-      if (dropHovering) applyPetIgnoreMouse(false);
-    });
-    ipcMain.on("desktop-drop-pointer", (_e, payload) => {
-      handleDropPointer(payload);
     });
     ipcMain.on("desktop-trash-confirm", (_e, accepted) => {
       trashConfirmOpen = false;

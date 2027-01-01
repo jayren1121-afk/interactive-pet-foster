@@ -15,6 +15,9 @@ const {
   pointInDropHit,
   normalizeDropPaths,
   DROP_PAD_PX,
+  pickDropEffect,
+  scaleRect,
+  cursorHitsDropRect,
 } = require("./desktopHelpers.cjs");
 
 assert.strictEqual(isPartialDownload("photo.crdownload"), true);
@@ -53,14 +56,31 @@ assert.deepStrictEqual(normalizeDropPaths([" C:\\\\a.png ", "", null, "C:\\\\b.p
 
 const petBounds = { x: 100, y: 200, width: 380, height: 460 };
 const hit = petDropHitRect(petBounds);
-assert.strictEqual(DROP_PAD_PX, 20);
-assert.strictEqual(hit.width, 172);
-assert.strictEqual(hit.height, 172);
-assert.strictEqual(hit.x, 100 + 190 - 86);
-assert.strictEqual(hit.y, 200 + 460 - 36 + 20 - 172);
+assert.strictEqual(DROP_PAD_PX, 24);
+assert.strictEqual(hit.width, 180);
+assert.strictEqual(hit.height, 180);
+assert.strictEqual(hit.x, 100 + 190 - 90);
+assert.strictEqual(hit.y, 200 + 460 - 36 + 24 - 180);
 assert.strictEqual(pointInDropHit(100 + 190, 200 + 460 - 36 - 54, petBounds), true);
 assert.strictEqual(pointInDropHit(hit.x + 2, hit.y + 2, petBounds), true);
 assert.strictEqual(pointInDropHit(hit.x - 1, hit.y + 10, petBounds), false);
 assert.strictEqual(pointInDropHit(100 + 10, 200 + 10, petBounds), false);
+
+assert.strictEqual(pickDropEffect("all"), "copy");
+assert.strictEqual(pickDropEffect("copyMove"), "copy");
+assert.strictEqual(pickDropEffect("copy"), "copy");
+assert.strictEqual(pickDropEffect("move"), "move");
+assert.strictEqual(pickDropEffect("link"), "link");
+assert.strictEqual(pickDropEffect("none"), "none");
+assert.strictEqual(pickDropEffect(""), "copy");
+
+const physical = scaleRect({ x: 982, y: 526, width: 172, height: 172 }, 1.25);
+assert.deepStrictEqual(physical, { x: 1228, y: 658, width: 215, height: 215 });
+const hitCx = hit.x + hit.width / 2;
+const hitCy = hit.y + hit.height / 2;
+assert.strictEqual(cursorHitsDropRect({ x: hitCx, y: hitCy }, hit, 1.25), true);
+assert.strictEqual(cursorHitsDropRect({ x: hitCx * 1.25, y: hitCy * 1.25 }, hit, 1.25), true);
+assert.strictEqual(cursorHitsDropRect({ x: hit.x + hit.width + 20, y: hit.y + hit.height + 20 }, hit, 1.25), true);
+assert.strictEqual(cursorHitsDropRect({ x: 10, y: 10 }, hit, 1.25), false);
 
 console.log("desktop helper filter, throttle, and count checks passed");

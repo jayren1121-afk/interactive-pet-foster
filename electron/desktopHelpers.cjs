@@ -4,7 +4,7 @@ const { execFileSync } = require("child_process");
 
 const HELPER_THROTTLE_MS = 30000;
 const DOWNLOAD_STABLE_MS = 800;
-const DROP_PAD_PX = 20;
+const DROP_PAD_PX = 24;
 const DROP_SPRITE_PX = 132;
 const DROP_BOTTOM_INSET_PX = 36;
 const PARTIAL_DOWNLOAD_EXTS = [".crdownload", ".part", ".tmp", ".opdownload", ".partial", ".download"];
@@ -107,6 +107,40 @@ function pointInDropHit(x, y, bounds, spriteSize, pad) {
   return x >= rect.x && x <= rect.x + rect.width && y >= rect.y && y <= rect.y + rect.height;
 }
 
+function pickDropEffect(effectAllowed) {
+  const allowed = String(effectAllowed || "all").trim().toLowerCase();
+  if (allowed === "none") return "none";
+  if (!allowed || allowed === "all" || allowed === "uninitialized" || allowed.includes("copy")) return "copy";
+  if (allowed.includes("move")) return "move";
+  if (allowed.includes("link")) return "link";
+  return "copy";
+}
+
+function scaleRect(rect, scaleFactor) {
+  const scale = Number(scaleFactor) > 0 ? Number(scaleFactor) : 1;
+  return {
+    x: Math.round((Number(rect?.x) || 0) * scale),
+    y: Math.round((Number(rect?.y) || 0) * scale),
+    width: Math.round((Number(rect?.width) || 0) * scale),
+    height: Math.round((Number(rect?.height) || 0) * scale),
+  };
+}
+
+function cursorHitsDropRect(cursor, dropRect, scaleFactor) {
+  const x = Number(cursor?.x);
+  const y = Number(cursor?.y);
+  if (!Number.isFinite(x) || !Number.isFinite(y) || !dropRect) return false;
+  const inside = (px, py, rect) => (
+    px >= rect.x && px <= rect.x + rect.width && py >= rect.y && py <= rect.y + rect.height
+  );
+  if (inside(x, y, dropRect)) return true;
+  const scale = Number(scaleFactor) > 0 ? Number(scaleFactor) : 1;
+  if (scale === 1) return false;
+  if (inside(x / scale, y / scale, dropRect)) return true;
+  const physical = scaleRect(dropRect, scale);
+  return inside(x, y, physical);
+}
+
 function normalizeDropPaths(paths) {
   return (Array.isArray(paths) ? paths : [])
     .map((item) => String(item || "").trim())
@@ -147,4 +181,7 @@ module.exports = {
   petDropHitRect,
   pointInDropHit,
   normalizeDropPaths,
+  pickDropEffect,
+  scaleRect,
+  cursorHitsDropRect,
 };

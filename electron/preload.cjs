@@ -1,4 +1,31 @@
-const { contextBridge, ipcRenderer, webUtils } = require("electron");
+const { contextBridge, ipcRenderer } = require("electron");
+
+let webUtils = null;
+let webUtilsError = "";
+try {
+  webUtils = require("electron").webUtils;
+  ipcRenderer.send("desktop-drop-debug", {
+    source: "petWin",
+    event: "preload-ok",
+    webUtils: Boolean(webUtils && typeof webUtils.getPathForFile === "function"),
+  });
+} catch (error) {
+  webUtilsError = String(error && error.message ? error.message : error);
+  ipcRenderer.send("desktop-drop-debug", {
+    source: "petWin",
+    event: "preload-fail",
+    error: webUtilsError,
+  });
+}
+
+function pickDropEffect(effectAllowed) {
+  const allowed = String(effectAllowed || "all").trim().toLowerCase();
+  if (allowed === "none") return "none";
+  if (!allowed || allowed === "all" || allowed === "uninitialized" || allowed.includes("copy")) return "copy";
+  if (allowed.includes("move")) return "move";
+  if (allowed.includes("link")) return "link";
+  return "copy";
+}
 
 const desktopApi = {
   isDesktop: true,
@@ -63,10 +90,14 @@ const desktopApi = {
   },
   pathForFile: (file) => {
     try {
-      return webUtils.getPathForFile(file);
+      if (webUtils && typeof webUtils.getPathForFile === "function") {
+        const next = webUtils.getPathForFile(file);
+        if (next) return next;
+      }
     } catch {
-      return file?.path || "";
+      // Fall through to the legacy File.path value if it exists.
     }
+    return file?.path || "";
   },
   dropFiles: (paths) => ipcRenderer.send("desktop-file-drop", paths),
   answerTrashConfirm: (accepted) => ipcRenderer.send("desktop-trash-confirm", Boolean(accepted)),
@@ -88,40 +119,88 @@ const desktopApi = {
   },
 };
 
+function pathForDroppedFile(file) {
+  try {
+    if (webUtils && typeof webUtils.getPathForFile === "function") {
+      const next = webUtils.getPathForFile(file);
+      if (next) return next;
+    }
+  } catch {
+    // Fall through to the legacy File.path value if it exists.
+  }
+  return file?.path || "";
+}
+
 function pathsFromDrop(dataTransfer) {
   const paths = [];
   const files = dataTransfer?.files;
   if (!files) return paths;
   for (const file of Array.from(files)) {
-    try {
-      const next = webUtils.getPathForFile(file);
-      if (next) paths.push(next);
-    } catch {
-      // Skip items with no disk path.
-    }
+    const next = pathForDroppedFile(file);
+    if (next) paths.push(next);
   }
   return paths;
 }
 
+function describeDrag(event) {
+  const transfer = event.dataTransfer;
+  return {
+    types: transfer ? Array.from(transfer.types || []) : [],
+    effectAllowed: transfer?.effectAllowed || "",
+    dropEffect: transfer?.dropEffect || "",
+    filesLength: transfer?.files ? transfer.files.length : 0,
+  };
+}
+
+let lastPetDragOverLog = 0;
+
 function installPetDropHandlers() {
   const allowDrop = (event) => {
     event.preventDefault();
-    if (event.dataTransfer) event.dataTransfer.dropEffect = "move";
+    event.stopPropagation();
+    if (event.dataTransfer) event.dataTransfer.dropEffect = pickDropEffect(event.dataTransfer.effectAllowed);
   };
-  window.addEventListener("dragenter", (event) => {
+  const onEnter = (event) => {
     allowDrop(event);
     ipcRenderer.send("desktop-file-hover", true);
-  });
-  window.addEventListener("dragover", allowDrop);
-  window.addEventListener("drop", (event) => {
+    ipcRenderer.send("desktop-drop-debug", { source: "petWin", event: "dragenter", ...describeDrag(event) });
+  };
+  const onOver = (event) => {
+    allowDrop(event);
+    const now = Date.now();
+    if (now - lastPetDragOverLog >= 250) {
+      lastPetDragOverLog = now;
+      ipcRenderer.send("desktop-drop-debug", { source: "petWin", event: "dragover", ...describeDrag(event) });
+    }
+  };
+  const onLeave = (event) => {
+    if (event.relatedTarget) return;
+    ipcRenderer.send("desktop-file-hover", false);
+    ipcRenderer.send("desktop-drop-debug", { source: "petWin", event: "dragleave", ...describeDrag(event) });
+  };
+  const onDrop = (event) => {
     event.preventDefault();
+    event.stopPropagation();
     ipcRenderer.send("desktop-file-hover", false);
     const paths = pathsFromDrop(event.dataTransfer);
+    ipcRenderer.send("desktop-drop-debug", {
+      source: "petWin",
+      event: "drop",
+      ...describeDrag(event),
+      paths,
+      webUtilsError,
+    });
     if (paths.length) ipcRenderer.send("desktop-file-drop", paths);
-  });
+  };
+  for (const target of [window, document]) {
+    target.addEventListener("dragenter", onEnter, true);
+    target.addEventListener("dragover", onOver, true);
+    target.addEventListener("dragleave", onLeave, true);
+    target.addEventListener("drop", onDrop, true);
+  }
 }
 
-window.addEventListener("DOMContentLoaded", installPetDropHandlers);
+installPetDropHandlers();
 
 contextBridge.exposeInMainWorld("fureverDesktop", desktopApi);
 contextBridge.exposeInMainWorld("desktopPet", desktopApi);
